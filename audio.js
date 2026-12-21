@@ -23,11 +23,11 @@ export function pcm16(ctx,bytes){
   return null
 }
 
-// Build the decoded buffer bank before the first gesture. No browser speech,
+// Decode the previews first, then warm each scene on demand. No browser speech,
 // external requests, scheduled score loops or autoplay before a gesture.
 export function createAudio({takes=dialogue,language='ja'}={}){
   const sources=Array.isArray(takes)?Object.fromEntries(takes.map(k=>[k,'./voices/'+k+'.wav'])):takes
-  const bank=new Map(), missing=new Set(), inFlight=new AbortController()
+  const bank=new Map(), missing=new Set(), clipLoads=new Map()
   const loads=new Map()
   let touring=false,suspendedCue=null,place='',musicOn=true
   const jobs=new Set(), listeners=[]
@@ -50,11 +50,11 @@ export function createAudio({takes=dialogue,language='ja'}={}){
     const a=new Float32Array(length)
     return {length,sampleRate,duration:length/sampleRate,getChannelData:()=>a}
   }}
-  async function read([key,path]){
+  async function read(key,path,signal){
     try{
       const url=new URL(path,import.meta.url)
       if(url.origin!==location.origin)throw Error('Cross-origin recording')
-      const res=await fetch(url,{signal:beds.has(key)?bedRequests.signal:inFlight.signal})
+      const res=await fetch(url,{signal})
       if(!res.ok)throw Error('Recording not found')
       const b=pcm16(alloc,await res.arrayBuffer())
       if(!b)throw Error('Invalid mono PCM recording')
@@ -65,20 +65,29 @@ export function createAudio({takes=dialogue,language='ja'}={}){
     }
     if(!disposed)sync()
   }
-  const beds=new Set(),bedRequests=new AbortController()
-  const timer=setTimeout(()=>inFlight.abort(),12000)
-  const ready=Promise.all(Object.entries({...sources,...paths}).map(read)).then(()=>{
-    clearTimeout(timer);loaded=true
-    return Object.keys(sources).filter(k=>bank.has(k)).length
-  })
-  // Fetch the indoor ambience independently of the start button. Outdoor
-  // beds are streamed into the same bank only when story mode is requested.
-  function loadBed(key){
-    if(beds.has(key))return
-    beds.add(key)
-    read([key,'./foley/'+key+'.wav'])
+  const clips={...sources,...paths}
+  function loadClip(key,path=Object.hasOwn(clips,key)?clips[key]:null){
+    if(disposed||!path)return
+    if(clipLoads.has(key))return clipLoads.get(key)
+    // Every deferred request gets its own deadline, including a language
+    // selected long after the title screen was opened.
+    const ctrl=new AbortController()
+    const timeout=setTimeout(()=>ctrl.abort(),12000)
+    const job=read(key,path,ctrl.signal).finally(()=>clearTimeout(timeout))
+    job.cancel=()=>ctrl.abort()
+    clipLoads.set(key,job)
+    return job
   }
-  loadBed('fan');loadBed('summer')
+  const loadBed=key=>loadClip(key,'./foley/'+key+'.wav')
+  const previews=['ja3','zh3',lang+'1']
+  const ready=Promise.all(previews.map(k=>loadClip(k))).then(()=>{
+    loaded=true
+    return previews.filter(k=>bank.has(k)).length
+  })
+  for(const key of ['click','paper','swish','sockL','sockR'])loadClip(key)
+  function warmRoom(){
+    return Promise.all([lang+'1',lang+'2',lang+'4',lang+'Laugh','reprise','chuckle'].map(k=>loadClip(k)))
+  }
   // Keep the 20-second V10 opening independent of the outdoor soundtrack.
   // These are short, indexed mono WAV banks. Fetch once per bank, copy
   // precisely the selected samples and discard the backing PCM allocation.
@@ -117,8 +126,10 @@ export function createAudio({takes=dialogue,language='ja'}={}){
   function warmC(){
     if(disposed)return
     touring=true
-    for(const key of ['road','shop','leaves'])loadBed(key)
-    return Promise.all(['street',lang+'1','score','accents',lang+'2',lang+'3'].map(loadSheet))
+    const episode=['street',lang+'1','accents','score',lang+'2',lang+'3'].map(loadSheet)
+    const beds=['fan','summer','road','shop','leaves'].map(loadBed)
+    const effects=Object.keys(paths).filter(k=>!k.endsWith('Laugh')).map(k=>loadClip(k))
+    return Promise.all([...episode,...beds,warmRoom(),...effects]).then(all=>all.slice(0,episode.length))
   }
   function change(node,value,tau){
     if(!node||ctx.state==='closed')return
@@ -243,6 +254,9 @@ export function createAudio({takes=dialogue,language='ja'}={}){
     return audible()
   }
   function queue(spec,offset=0,test=false){
+    // Individual theatre sounds and custom takes can be requested before
+    // the episode bank has ever been warmed. Keep the original playhead.
+    if(!bank.has(spec.key))loadClip(spec.key)
     const job={...spec,preview:test,start:(test?now():clock())-Math.max(0,Number(offset)||0)}
     jobs.add(job)
     output(job)
@@ -266,6 +280,7 @@ export function createAudio({takes=dialogue,language='ja'}={}){
   function environment(next){
     if(disposed||next===place||!Object.hasOwn(rooms,next))return
     place=next
+    if(next==='room')warmRoom()
     const target=rooms[next],existing=new Set()
     if(next==='film'){
       // The film has its own complete mono mix. Do not double the horn,
@@ -391,6 +406,8 @@ export function createAudio({takes=dialogue,language='ja'}={}){
     if(lang===next)return
     lang=next
     if(touring)warmC()
+    else if(place)warmRoom()
+    else loadClip(lang+'1')
     const active=find('voice')
     if(active?.id&&!active.preview){
       const replacement=info(active.id,lang),offset=age(active)
@@ -414,7 +431,9 @@ export function createAudio({takes=dialogue,language='ja'}={}){
   listen(document,'visibilitychange',settle)
   function destroy(){
     if(disposed)return
-    disposed=true;reset();clearTimeout(timer);inFlight.abort();bedRequests.abort()
+    disposed=true;reset()
+    for(const job of clipLoads.values())job.cancel()
+    clipLoads.clear()
     for(const job of loads.values())job.cancel()
     loads.clear()
     for(const off of listeners)off()

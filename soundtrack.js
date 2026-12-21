@@ -73,8 +73,12 @@ export class ActionMusic{
       case 'market':
         return this.update(dt,'pumpkin',a.chasing&&a.player.speed>118)
       case 'cafe':
-        // Leave space for the couple on screen, then phrase the reaction.
-        return this.update(dt,'cafe',a.q>=1&&a.facing===a.target&&Math.abs(a.target)===1)
+        // The glass moving is the punchline. Once started, the phrase
+        // runs through the reaction even if the finger has lifted.
+        if(a.music&&this.id!=='cafe'){
+          this.id='cafe';this.audio.phrase?.('cafe',0)
+        }
+        return
       default:
         this.update(dt,'',false)
     }

@@ -9,12 +9,17 @@ import {market} from './market12.js'
 import {cafe} from './cafe12.js'
 import {bridgeRun} from './bridge12.js'
 import {park} from './park12.js'
-import {home} from './home12.js'
 
-const games={toys,run:chase,vendor,map:mapWalk,market,cafe,bridge:bridgeRun,park,home}
-const arrival={ask:'toys',sprint:'run',take:'vendor',turn:'map',through:'market',sitting:'cafe',rested:'cafe',around:'bridge',plank:'bridge',path:'park',team:'park',deliver:'home'}
-const leadIn={run:'chase',market:'pumpkin',cafe:'cafe',bridge:'works',park:'park',home:'home'}
-const nextShot={comic:'errand',ask:'errand',leave:'chase',sprint:'stop',join:'queue',next:'take',take:'take',lost:'lost',turn:'kazama',market:'kazama',dodge:'pumpkin',through:'cafe',cafe:'cafe',sitting:'works',rested:'works',works:'works',around:'park',plank:'park',passed:'park',park:'park',team:'home',path:'home',deliver:'proud',placed:'grab',decide:'grab'}
+const games={toys,run:chase,vendor,map:mapWalk,market,cafe,bridge:bridgeRun,park}
+// Reaching a place no longer forces a detour. Only sitting down actually
+// starts the café, and a completed handoff never opens the till again.
+const arrival={sprint:'run',next:'vendor',pay:'vendor',take:'vendor',turn:'map',
+ dodge:'market',through:'market',sitting:'cafe',around:'bridge',plank:'bridge',path:'park',team:'park'}
+const leadIn={run:'chase',market:'pumpkin',bridge:'works',park:'park'}
+const nextShot={comic:'errand',ask:'errand',leave:'chase',sprint:'stop',join:'queue',
+ next:'lost',pay:'lost',take:'lost',turn:'kazama',market:'kazama',cafe:'works',
+ sitting:'works',rested:'works',works:'works',around:'park',plank:'park',passed:'park',
+ park:'park',team:'home',path:'home',gate:'home',indoor:'home',deliver:'proud',placed:'grab',decide:'grab'}
 const baseCues={errand:'errand',stop:'call',queue:'line',take:'take',lost:'lost',kazama:'kazama',cafe:'couple',home:'home',proud:'proud',grab:'grab'}
 export const activityNames={toys:'小車入庫',run:'追上單車',vendor:'豆腐小幫手',map:'迷路了',market:'南瓜大逃亡',cafe:'隔籬枱的秘密',bridge:'道路工程',park:'公園衝刺',home:'客廳大作戰'}
 export class Feature extends Episode{
@@ -23,10 +28,31 @@ export class Feature extends Episode{
   this.films=movie;this.music=new ActionMusic(audio)
   this.mini=null;this.reel=null;this.eventId='';this.wired=true
   this.flags.plays??={}
-  if(!save)this.watch('horn',()=>this.prime('comic'))
-  else this.onArrival(true)
+  if(!save){
+   this.watch('horn',()=>{
+    this.enter('comic',true)
+    // Let the player take the first step while the request is spoken.
+    this.callAt=this.t
+    this.audio.say(1)
+   })
+  }else{
+   const old=this.flags.play?.id
+   if(old==='toys'&&['comic','ask'].includes(this.step))this.beginActivity('toys',this.flags.play.state)
+   else{
+    if(old&&old!==arrival[this.step]){delete this.flags.play;this.save()}
+    if(this.step==='rested'&&this.flags.seat==='pass')this.spawn(754,419)
+    this.onArrival(true)
+   }
+  }
  }
- get name(){return this.mini?activityNames[this.eventId]:super.name}
+ get name(){return this.mini?activityNames[this.eventId]:this.step==='free'?'午後的客廳':super.name}
+ get who(){
+  if(this.callAt!=null&&this.step==='comic'&&this.t-this.callAt<(this.audio.language==='zh'?4.255:4.137))
+   return [1,this.t-this.callAt]
+  return super.who
+ }
+ stopLine(){this.callAt=null;super.stopLine()}
+ speaking(kind){return kind==='mom'&&this.who?.[0]===1?this.audio.mouth||0:super.speaking(kind)}
  get nearest(){return this.mini?['',this.mini.label]:this.reel?['','接手']:super.nearest}
  get task(){return this.mini?.task||super.task}
  get hint(){
@@ -39,6 +65,8 @@ export class Feature extends Episode{
    return s.sub.find(([a,b])=>this.reel.t>=a&&this.reel.t<b)?.[2]||''
   }
   if(this.mini)return this.mini.sub||''
+  if(this.who&&this.step==='comic'&&!(this.bubbleEnd>this.t))
+   return this.t-this.callAt<(this.audio.language==='zh'?2.85:2.58)?'小新，幫我買嚿豆腐呀！':'媽媽騰唔出手呀！'
   return super.text
  }
  get shot(){return this.reel||(!this.mini&&super.shot)}
@@ -72,6 +100,7 @@ export class Feature extends Episode{
   this.prime(this.step)
  }
  save(){
+  if(this.mini&&this.step==='free'){this.lastSave=this.miniAge;return}
   if(this.mini){
    const state=this.mini.save?.()||{}
    this.flags.play={id:this.eventId,state}
@@ -86,19 +115,34 @@ export class Feature extends Episode{
   this.stopLine();this.audio.stopMusic()
   this.music.clear();this.audio.environment?.(this.place)
   this.age=0;this.still=0;this.fadeAt=this.t
-  if(id==='cafe')this.flags.chat=1
-  if(id==='home'){this.cue('reply');this.reply=true}
-  if(id==='run')this.cue('wheel')
-  if(id==='map')this.line('認得喇！頭先就係喺呢度轉彎。')
+  switch(id){
+   case 'vendor':
+    this.flags.steps=3
+    this.enter('lost',true)
+    return
+   case 'map':
+    this.enter('backstreet',true);this.line('認得喇！頭先就係喺呢度轉彎。')
+    return
+   case 'market':this.enter('cafe',true);return
+   case 'cafe':this.flags.chat=1;this.enter('rested',true);return
+   case 'bridge':this.enter('passed',true);return
+   case 'park':this.enter('gate',true);return
+   case 'run':
+    this.bikeX=719
+    this.spawn(507,433)
+    this.hornTime=2.4
+    this.cue('wheel')
+    break
+   case 'toys':this.line('泊好車，輪到我出發喇！');break
+  }
   this.save();this.prime(this.step)
  }
  enter(step,force=false,resumed=false){
-  // A visitor who walks past the café can still hear the exchange outside.
-  if(step==='works'&&this.step==='cafe'&&!this.flags.plays?.cafe){
-   this.flags.seat='pass';step='rested'
-  }
+  if(step==='works'&&this.step==='cafe')this.flags.seat='pass'
+  if(step==='rested')force=true
   if(step==='photo')this.flags.finishTime??=Math.floor(this.elapsed)
   super.enter(step,force,resumed)
+  if(step==='rested'&&this.flags.seat==='pass')this.spawn(754,419)
   if(this.wired)this.onArrival(resumed)
  }
  onArrival(resumed=false){
@@ -111,8 +155,11 @@ export class Feature extends Episode{
    else start()
    return
   }
+  if(!resumed&&this.step==='deliver'){
+   this.watch('home',()=>{this.reply=true;this.cue('reply');this.prime('deliver')},()=>this.cue('home'));return
+  }
   if(!resumed&&this.step==='lost'){
-   this.watch('lost',()=>this.prime('turn'),()=>this.cue('lost'));return
+   this.watch('lost',()=>this.prime('turn'),()=>super.cue('lost'));return
   }
   if(!resumed&&this.step==='placed'){
    this.watch('proud',()=>this.prime('placed'),()=>this.cue('proud'));return
@@ -138,12 +185,16 @@ export class Feature extends Episode{
  }
  act(id){
   if(this.mini||this.reel)return
+  if(id==='toy'){
+   this.room.endCookie?.('toy');this.flags.book=true;this.beginActivity('toys');return
+  }
   if(id==='listen'&&this.flags.plays.cafe){
    this.line('我想知豆腐加蛋黃醬得唔得喎。');this.sound('chuckle');return
   }
   super.act(id)
  }
  noteAim(){if(!this.mini)super.noteAim()}
+ release(cancelled=false){this.mini?.release?.(cancelled)}
  answer(){
   if(this.reel)return this.finishFilm()
   if(this.mini){this.mini.answer();return}
@@ -151,12 +202,18 @@ export class Feature extends Episode{
  }
  tap(x,y){
   if(this.reel)return this.finishFilm()
-  if(this.mini){this.mini.tap(x,y);return}
+  if(this.mini){
+   if(this.eventId==='toys'&&x>=759&&x<=952&&y>=77&&y<=146){
+    this.complete();this.line('啲積木留返陣間先砌。');return
+   }
+   this.mini.tap(x,y);return
+  }
   super.tap(x,y)
  }
  tick(dt,x=0,y=0){
   if(!this.mini&&!this.reel)return super.tick(dt,x,y)
-  this.elapsed+=dt;this.t+=dt
+  if(this.step!=='free')this.elapsed+=dt
+  this.t+=dt
   const held=Math.hypot(x,y)>.12,fresh=held&&!this.axisHeld
   this.axisHeld=held
   if(!held)this.axisBlock=false
@@ -186,6 +243,11 @@ export class Feature extends Episode{
   g.save()
   g.lineCap='round';g.lineJoin='round'
   this.mini.render(g)
+  if(this.eventId==='toys'){
+   g.fillStyle='#34271de8';g.beginPath();g.roundRect(778,88,158,46,10);g.fill()
+   g.fillStyle='#fff8dd';g.font='bold 22px sans-serif';g.textAlign='center';g.textBaseline='middle'
+   g.fillText('返回客廳',857,112)
+  }
   g.restore()
  }
 }

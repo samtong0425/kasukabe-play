@@ -1,51 +1,18 @@
 // 246-C, park sequence. All contacts, paw marks, wheels and the children's
 // strides are keyed to ground distance. Nothing advances on a scene timer.
-import {dash} from './dash12.js'
 import {drawKid,Acting} from './shin.js'
 import {neighbour} from './neighbours.js'
 import {prop} from './propsC.js'
 const {sin,cos,PI,abs,min,max}=Math
 const clamp=(n,a=0,b=1)=>max(a,min(b,n)),smooth=x=>clamp(x)**2*(3-2*clamp(x))
-const finish=17000, pace=290, anchor=232, middle=408
-const markings=[
- [0,408],[640,351],[1270,466],[1950,366],[2530,465],[3080,350],[3790,468],
- [4300,408],[4900,365],[5630,442],[6180,367],[6600,367],[7060,452],[7480,452],[7920,373],[8340,373],
- [8790,440],[9290,465],[9850,360],[10550,445],[11140,356],[11920,466],
- [12490,354],[13270,463],[13950,355],[14750,469],[15250,410],[15790,350],
- [16440,465],[17000,407]
-]
-const beams=[6390,7270,8130]
-const balls=[11140,11920,12490,13270,13950]
-const prams=[2530,3080,3790]
-const posts=[640,1270,1950,8790,9290,9850,10550,14750,15790,16440]
-const stones=[9150,9900,10530]
-const ends=[1980,4000,5770,8490,10640,14180,15200,finish]
-function section(d){return d>=finish?7:ends.findIndex(x=>d<x)}
+
+const finish=2460, pace=235, anchor=253, middle=408
+const shrub=1365, ballY=345
+// Two paths through one stretch. Footprints anticipate the bend rather than
+// grade the player. Walking beside the group is always a valid choice.
 function trail(d,team){
- if(d<=0||d>=finish)return middle
- let j=1
- while(markings[j][0]<d)j++
- const [l,a]=markings[j-1],[h,b]=markings[j]
- const y=a+(b-a)*smooth((d-l)/(h-l))
- return team?y:2*middle-y
-}
-function hill(d){return d>=4180&&d<=5690?128*sin((d-4180)*PI/1510)**2:0}
-function tilt(d,b){return .112*(1-2*smooth((d-b+112)/224))}
-function rise(x,d,y=NaN,team=true){
- if(x<5850)return hill(x)
- for(const b of beams){
-  const u=x-b
-  if(abs(u)<314){
-   const balance=Number.isFinite(y)?smooth((63-abs(y-trail(b,team)))/46):1
-   return (47+u*tilt(d,b))*smooth((314-abs(u))/73)*balance
-  }
- }
- return 0
-}
-function opposing(d,team){return 2*middle-trail(d,team)}
-function closingBall(b,d,team){
- const target=opposing(b,team),delta=min(1,max(0,(b-d)/570))
- return target+(middle-target)*2.25*delta
+ const curve=smooth((d-180)/580)-smooth((d-1280)/760)
+ return middle+(team?-52:47)*curve
 }
 const shade='#52372742',outline='#3e2d2b'
 function oval(g,x,y,w,h,c,edge=0,a=0){
@@ -67,68 +34,6 @@ function pathMark(g,x,y,team,side,lit){
  }else{
   cel(g,'M-6 -2C-8 -7 -5 -11 0 -7Q7 0 0 7Q-7 11 -6 2Z',color,1.2,'#fff3cc')
   for(let i=-1;i<=1;i++)oval(g,10-abs(i)*4,i*7,3.8,2.7,color,0,i*.42)
- }
- g.restore()
-}
-function pram(g,x,y,t,i){
- g.save();g.translate(x,y)
- const c=['#f6b43d','#62c593','#f8878a'][i],shade=['#ca742d','#41897e','#ba5453'][i]
- oval(g,2,2,71,10,'#75442340')
- neighbour(g,i===1?'aunt':'lady',47,-9,231,t+.6*i,{face:-1,react:true})
- for(const k of [-1,1]){
-  oval(g,32*k,-14,14,14,'#485064',2)
-  oval(g,32*k,-14,9,9,'#c1cde2',1.5)
-  oval(g,32*k,-14,3,3,shade,1.1)
- }
- cel(g,'M-32 -14L26 -88 M32 -14L-21 -84 M21 -74L39 -124Q45 -133 58 -127',null,7)
- cel(g,'M-32 -14L26 -88 M32 -14L-21 -84 M21 -74L39 -124Q45 -133 58 -127',null,4,'#86a9ae')
- cel(g,'M-6 -77L-14 -115C18 -123 43 -113 41 -76Z',shade)
- g.save();g.translate(-4,-80+sin(4*t)*2)
- oval(g,0,0,20,19,'#ffd3ac',1.6)
- cel(g,'M2 -19Q5 -32 -7 -23 M-14 -3L-8 -1L-13 0 M2 -4L-2 -1L3 0',null,1.6)
- oval(g,-6,6,5,4,'#ad4c41',1)
- g.restore()
- cel(g,'M-32 -112Q-25 -133 11 -129Q43 -126 43 -78L24 -77Q23 -120 -32 -112Z',c)
- cel(g,'M-17 -114Q18 -130 32 -83',null,1.5,shade)
- cel(g,'M-54 -73L41 -74Q42 -36 23 -34L-27 -35Q-50 -37 -54 -73Z',c)
- cel(g,'M-53 -66Q-6 -61 40 -67L39 -60Q5 -54 -52 -59Z','#fff3dd',1.2)
- cel(g,'M-41 -49L-34 -42L18 -42Q26 -42 30 -48',null,2.5,shade)
- g.restore()
-}
-function seesaw(g,x,y,angle){
- g.save();g.translate(x,y)
- oval(g,0,4,256,16,shade)
- cel(g,'M-38 2L-28 -43L28 -43L40 4Z','#e9b33e',2)
- cel(g,'M-29 -43L-10 -43L-21 2L-37 2Z','#b48039',1.4)
- cel(g,'M-42 4V-2L41 -1L43 5Z','#7b8291')
- g.translate(0,-43);g.rotate(-angle)
- cel(g,'M-252 4L-252 -10L-245 -18L249 -18L255 -4L249 8Z','#498b72')
- cel(g,'M-252 -5L-241 -19H248L255 -3Z','#8ddc91')
- cel(g,'M-238 -16L238 -15',null,2,'#d1ec9f')
- for(const s of [-1,1]){
-  g.save();g.scale(s,1)
-  cel(g,'M140 -14V-36Q137 -48 156 -47L167 -48',null,6)
-  cel(g,'M140 -14V-36Q137 -48 156 -47L167 -48',null,3,'#b6c9de')
-  cel(g,'M148 -50L170 -51V-43L148 -44Z','#ed7157')
-  g.restore()
- }
- oval(g,0,2,6,6,'#a8b3c5',2)
- g.restore()
-}
-function mound(g,offset){
- g.save();g.translate(4180+offset,0)
- function band(y,c){
-  g.beginPath();g.moveTo(0,y)
-  for(let k=0;k<=1510;k+=10)g.lineTo(k,y-hill(4180+k))
-  g.lineTo(1510,510);g.lineTo(0,510);g.closePath()
-  g.fillStyle=c;g.fill();g.strokeStyle='#326657';g.lineWidth=1.4;g.stroke()
- }
- band(322,'#90ddbb');band(335,'#66cbb2')
- band(465,'#53b29e');band(498,'#458e83')
- for(let x=40;x<1500;x+=120){
-  const y=484-hill(4180+x)
-  oval(g,x,y,9,6,'#326657')
-  oval(g,x-1,y-2,8.5,5.5,'#81d3be')
  }
  g.restore()
 }
@@ -197,248 +102,208 @@ function background(g,assets,d){
   oval(g,x+10,321+(k*67)%203,2,1.4,'#b488496d')
  }
 }
+
+function bush(g,x,t,shake){
+ g.save();g.translate(x,ballY-12)
+ oval(g,0,0,75,9,shade)
+ g.rotate(shake?.055*sin(t*33):.013*sin(t*3))
+ cel(g,'M-65 0Q-84 -26 -56 -35Q-61 -63 -28 -60Q-6 -91 22 -63Q58 -74 57 -42Q87 -23 61 1Z','#56974d',1.7,'#2f593c')
+ cel(g,'M-58 -32Q-49 -54 -34 -48Q-13 -70 0 -50Q22 -62 40 -44L44 -52Q22 -64 20 -57Q-7 -86 -25 -55Q-56 -59 -58 -32Z','#91c85e',0)
+ cel(g,'M-30 -16Q-26 -25 -18 -19M13 -24Q19 -34 24 -27M35 -10Q44 -19 52 -14',null,3,'#387342')
+ if(shake)cel(g,'M-39 -72L-55 -87M-18 -80L-17 -102M5 -76L16 -92',null,4,'#fff6cf')
+ g.restore()
+}
 function picture(g,m,r){
- const {d,t,team,y,a}=m
- const dx=anchor-d,roles=[]
+ const {d,t,team,y,a}=m,dx=anchor-d,roles=[]
  const add=(z,fn)=>roles.push([z,fn])
- const visible=(x,margin=90)=>x+dx>-margin&&x+dx<960+margin
  const mark=x=>trail(x,team)
  g.lineCap='round';g.lineJoin='round'
  background(g,r.assets,d)
- if(d>3440&&d<5940)mound(g,dx)
- for(const b of beams)if(visible(b,260)){
-  seesaw(g,b+dx,mark(b),tilt(d,b))
- }
- // Short poles sit either side of the shallow, staggered balance walk.
- for(let i=0;i<17;i++){
-  const x=8610+i*119
-  if(!visible(x))continue
-  const sx=x+dx,sy=mark(x)
-  if(x<10600){
-   oval(g,sx,sy+13,59,23,shade)
-   g.save();g.translate(sx,sy+22);g.scale(1,.33)
-   prop(g,'post',0,0,117)
-   g.restore()
-  }
- }
  for(let k=Math.floor((d-anchor)/77);k*77<d+760;k++){
   const x=k*77
-  if(x<0||x>finish)continue
-  pathMark(g,x+dx,mark(x)-rise(x,d),team,(k&1)?-1:1,x>d-70)
+  if(x>=0&&x<=finish)pathMark(g,x+dx,mark(x),team,(k&1)?-1:1,x>d-50)
  }
- for(const x of [0,...ends]){
-  if(visible(x)){
-   flags(g,x+dx,313,team)
-   if(x===finish||x===0){
-    g.beginPath();g.moveTo(x+dx,316);g.lineTo(x+dx,507)
-    g.lineWidth=6;g.strokeStyle='#fff7d7';g.stroke()
-    add(507,()=>flags(g,x+dx,507,team))
-   }
+ const end=finish+dx
+ if(end<1040){
+  flags(g,end,313,team)
+  g.beginPath();g.moveTo(end,316);g.lineTo(end,507)
+  g.lineWidth=6;g.strokeStyle='#fff7d7';g.stroke()
+  add(507,()=>flags(g,end,507,team))
+ }
+ for(const [x,kind] of [[510,'girl'],[1730,'kazama'],[2190,'lady']]){
+  if(x+dx< -80||x+dx>1040)continue
+  const h=kind==='lady'?205:104
+  add(312,()=>{
+   oval(g,x+dx,312,h*.26,6,shade)
+   neighbour(g,kind,x+dx,312,h,t,{face:x>d?-1:1,react:abs(x-d)<249,pumpkin:false})
+  })
+ }
+ const moving=m.velocity>8
+ if(team){
+  // The rear runner sees the child and opens the space behind the others.
+  // If he joins, the third runner slows until the boy is in front of her.
+  const open=smooth((d-190)/530),joined=m.inLine
+  for(let i=0;i<3;i++){
+   const rear=i===2
+   const rel=rear?182-40*open-268*joined:300+114*i-85*open
+   const w=d+rel,x=anchor+rel
+   const z=rear?mark(w)+40*open-100*sin(PI*joined):mark(w)
+   const h=200+(z-360)*.16
+   add(z,()=>{
+    oval(g,x,z,h*.24,7,shade)
+    const looking=rear&&!m.joined&&d>420&&d<1200
+    neighbour(g,'runner',x,z,h,moving?w/202+i*.31:t,{
+     walk:moving&&!looking,face:looking?-1:1,react:looking,talk:looking&&sin(t*4)>0,variant:i
+    })
+   })
   }
- }
- for(const x of posts){
-  if(!visible(x))continue
-  const y=opposing(x,team),w=y>400?78:61
-  add(y,()=>{oval(g,x+dx,y,w*.54,w*.11,shade);prop(g,team?'cone':'post',x+dx,y,w)})
- }
- prams.forEach((x,i)=>{
-  if(visible(x,150)){const y=opposing(x,team);add(y,()=>pram(g,x+dx,y,t,i))}
- })
- for(const b of balls){
-  if(!visible(b,122))continue
-  const y=closingBall(b,d,team)
-  const lift=abs(sin((d-b)/64))*63,x=b+dx+clamp((b-d)/4,-45,100)
-  add(y,()=>{
-   oval(g,x,y,26-lift*.1,6,shade)
-   prop(g,'ball',x,y-lift,53,1.7-d/56)
+  if(!m.joined&&d>360&&d<1550){
+   g.save();g.translate(anchor+79,mark(d));g.scale(1,.36)
+   oval(g,0,0,36+3*sin(t*8),34,'#fff0ab99')
+   g.lineWidth=4;g.strokeStyle='#fffced';g.stroke();g.restore()
+  }
+ }else{
+  const ballX=shrub+dx,q=m.fetch
+  const approach=smooth(q/.73),back=smooth((q-.8)/.77)
+  const blend=approach-back
+  const lead=175+22*sin(d/96),base=anchor+lead
+  const dogX=base+(ballX-33-base)*blend
+  const dogY=mark(d+lead)+(ballY+14-mark(d+lead))*blend
+  const facing=m.waiting&&q<=0&&t%2<1?-1:1
+  const sniff=sin(PI*clamp((q-.57)/.44))
+  const retrieving=q>0&&q<1.58
+  const h=78-6*blend
+  const ballLift=m.waiting&&q<=0?10*max(0,sin(t*5)):0
+  bush(g,ballX,t,(m.waiting&&q<=0)||sniff>.28)
+  if(!m.found){
+   oval(g,ballX,ballY,22,5,shade);prop(g,'ball',ballX,ballY-ballLift,40,.09*ballLift)
+  }
+  add(dogY,()=>{
+   oval(g,dogX,dogY,47,7,shade)
+   neighbour(g,'dog',dogX,dogY,h,t,{walk:moving||retrieving,face:facing,react:m.waiting||m.found,talk:m.waiting&&!m.found})
+   if(m.found){
+    const lift=(moving||retrieving)?1.8*abs(sin(t*13.4)):0
+    prop(g,'ball',dogX+45,dogY-h*.44+19-lift,39,q*.3)
+   }
   })
  }
- for(const [b,kind] of [[880,'kazama'],[1150,'girl'],[11550,'girl'],[13030,'kazama'],[15180,'aunt'],[16740,'lady']]){
-  if(!visible(b))continue
-  const h=kind==='aunt'||kind==='lady'?205:112
-  add(312,()=>{oval(g,b+dx,312,h*.26,6,shade);neighbour(g,kind,b+dx,312,h,t,{face:b>d?-1:1,react:abs(b-d)<325,pumpkin:false})})
- }
- const lead=team?212:179
- for(let i=0;i<(team?3:1);i++){
-  const w=d+lead+96*i+11*sin(d/146+i),x=w+dx
-  const z=mark(w),y=z-rise(w,d)
-  const h=(team?202:69)+(z-360)*(team?.16:.14)
-  const moving=m.velocity>8
-  add(z,()=>{
-   oval(g,x,y,h*(team?.245:.61),7,shade)
-   neighbour(g,team?'runner':'dog',x,y,h,moving?d/(team?221:194)+i*.31:t,
-    {walk:moving,face:moving?1:-1,react:m.help>0||!moving,talk:m.blocked,variant:i})
-  })
- }
- const h=m.height,foot=y-rise(d,d,y,team)
+ const h=m.height
  add(y,()=>{
-  oval(g,anchor,foot,h*.34,9,shade)
-  if(m.velocity>220){
+  oval(g,anchor,y,h*.34,9,shade)
+  if(m.velocity>204){
    for(let j=0;j<3;j++){
     const q=(d/140+j*.33)%1
-    oval(g,anchor-24-84*q,foot+4-13*q,2+9*q,1+5*q,'rgba(255,245,205,'+(.7*(1-q))+')')
+    oval(g,anchor-24-84*q,y+4-13*q,2+9*q,1+5*q,'rgba(255,245,205,'+(.7*(1-q))+')')
    }
   }
-  const danger=m.stumble>0||m.blocked
-  if(r.assets.dash12&&m.velocity>174&&!danger&&!(m.help>0&&m.stage===3))dash(g,r.assets.dash12,anchor,foot,h,1,d)
-  else drawKid(g,{x:anchor,y:foot},a,h,t,{
-   rush:a.pace*(.78+.31*sin(.0032*d)),steady:m.help>0&&m.stage===3?.9:danger?.69:0,
-   speaking:m.sub ? .45 : 0,shoes:true,carry:'full',slosh:m.slosh,danger:danger?.99:abs(m.slosh),
-   mood:danger?'wow':m.help>.25?'smile':t%5>3.47?'impish':'idle',
-   tilt:danger?-.12:m.slosh*.11,look:1
+  // Keep the same hand / basin anchors through braking and acceleration.
+  drawKid(g,{x:anchor,y},a,h,t,{
+   rush:.7*m.velocity/pace,steady:.18,speaking:m.sub?.45:0,shoes:true,
+   carry:'full',slosh:m.slosh,mood:m.waiting?'wow':m.found||m.joined?'smile':'impish',
+   tilt:m.slosh*.09,look:1
   })
-  if(m.help>0){
-   g.save();g.translate(anchor+58,foot-h*.25)
-   cel(g,'M-2 -4Q21 -13 43 -3 M4 -12Q26 -20 42 -11',null,2.8,'#fffbe3')
-   g.restore()
-  }
-  if(m.stumble>0){
-   const k=1-m.stumble/.91
-   for(let i=0;i<5;i++)oval(g,anchor+42+(i-2)*45*k,foot-h*.41+40*k-63*sin(k*PI)*(1-(i%2)*.4),3,5,'#88dde4',1,.5*(i-2))
-  }
  })
  for(const [,fn] of roles.sort((a,b)=>a[0]-b[0]))fn()
- const cue=m.hint
- if(cue){
-  const yy=mark(cue)-rise(cue,d)
-  g.save();g.translate(cue+dx,yy)
-  g.scale(1,.5)
-  const k=31+sin(t*9)*4
-  oval(g,0,0,k,k,m.help>0?'#8ceabc8f':'#ffe28293')
-  g.beginPath();g.arc(0,0,k,0,PI*2)
-  g.lineWidth=4;g.strokeStyle='#fff8d9';g.stroke()
-  g.restore()
- }
- if(m.goal!==null){
-  oval(g,anchor-5,m.goal-rise(d,d),12,4,'#fffef1c9')
- }
 }
-
-const stages=[
- ['向右跑，跟着跑步隊轉彎','向右跑，沿小白的腳印走'],
- ['上下走位，讓開嬰兒車'],
- ['沿斜坡上去，保持水盆平穩'],
- ['踩到黃圈時按「穩住」'],
- ['沿着圓木走，跟緊腳印'],
- ['看清皮球落點，上下避開'],
- ['跟上腳印，繞過最後一彎'],
- ['跟緊隊伍，衝過白線','跟緊小白，衝過白線']
-]
-const chatter=[
- ['等等我呀！','小白，帶路呀！'],
- ['借借，唔該借借！'],['嘩，成座山咁高！'],
- ['豆腐呀，坐穩喇。'],['左腳……右腳……'],
- ['喂！呢邊唔係龍門呀！'],['仲有幾遠呀？'],['見到出口喇！']
-]
-
 export function park(r,saved){
  const team=r.flags.park==='team'
  const valid=saved?.team===team&&Number.isFinite(saved.d)&&Number.isFinite(saved.y)
- const start=valid?clamp(saved.d,0,finish):0
+ const start=valid?finish*clamp(saved.d/(saved.version===15?finish:17000)):0
+ const restored=valid&&saved.version===15
  const m={
   d:start,y:valid?clamp(saved.y,327,491):middle,velocity:0,t:0,team,goal:null,
-  a:new Acting(1),vy:0,slosh:0,stumble:0,help:0,ready:0,lastFoot:0,blocked:false,
-  info:'',speech:0,auto:false,
+  a:new Acting(1),vy:0,slosh:0,stumble:0,help:0,lastFoot:0,blocked:false,
+  info:'',speech:0,auto:false,pause:0,fetch:restored&&saved.found?2:0,
+  found:!!(restored&&saved.found),joined:!!(restored&&saved.joined),
+  inLine:restored&&saved.joined?1:0,
   get progress(){return this.d/finish},
-  get height(){return 134+(this.y-360)*.16},
-  get stage(){return section(this.d)},
-  get label(){return this.stage===3?'穩住':this.stage===5?'閃避':team?'跟隊':'跟小白'},
-  get hint(){return beams.find(b=>b>=this.d&&b-this.d<415)},
+  get h(){return this.height},
+  get screenX(){return anchor},get screenY(){return this.y},
+  get height(){return 143+(this.y-360)*.16},
+  get stage(){return this.d>1770?7:this.d>615?1:0},
+  get waiting(){return !team&&!this.fetch&&this.d>655&&this.d<1130},
+  get label(){
+   if(this.waiting)return '等小白'
+   if(team&&this.d<1460&&!this.joined&&!this.auto)return '跟隊'
+   if(this.auto)return '停步'
+   return this.d>1700?'返屋企':team?'跟隊':'跟小白'
+  },
   get task(){
-   if(this.blocked)return this.y<trail(this.d+100,team)?'向下走，繞過嬰兒車':'向上走，繞過嬰兒車'
-   if(this.d<65)return team?'向右推，沿鞋印跟緊隊伍':'向右推，沿腳印跟緊小白'
-   if(this.stumble>.15)return '靠近腳印，讓水面回穩'
-   if(this.d>finish-350)return team?'跑過白線，追上前面的隊伍':'跟緊小白，跑過白線'
-   const a=stages[this.stage]
-   return !team&&a[1]?a[1]:a[0]
+   if(this.waiting)return '停一步讓小白拾球，或繼續走'
+   if(this.fetch>0&&!this.found)return '小白向草叢跑去了！'
+   if(team&&this.d>345&&this.d<1460&&!this.joined)return '靠近藍色鞋印入隊，也可沿旁邊走'
+   if(this.d>1700)return '向右穿過白線就到家了'
+   if(this.joined)return '留意跑步隊的腳步，跟着轉彎'
+   return team?'向右推或點跑步隊跟上':'向右推或點小白跟上'
   },
   get sub(){return this.t<this.speech?this.info:''},
   say(s,duration=1.78){this.info=s;this.speech=this.t+duration},
-  save(){return {d:this.d,y:this.y,team}},
+  save(){return {version:15,d:this.d,y:this.y,team,found:this.found,joined:this.joined}},
   lineAt(d){return trail(d,team)},
   tap(x,y){
-   this.auto=x>anchor-61
-   this.goal=this.auto?clamp(y+rise(this.d,this.d),327,491):null
-   if(!this.auto)this.help=0
+   if(!Number.isFinite(x+y))return
+   if(this.waiting&&x>anchor+72&&y>209&&y<483){
+    this.auto=false;this.goal=null;this.retrieve();return
+   }
+   this.auto=x>anchor+36
+   this.goal=this.auto&&y>421?clamp(y,327,491):null
   },
-  drag(x,y){this.tap(x,y)},
+  drag(x,y){
+   if(!Number.isFinite(x+y))return
+   this.auto=x>anchor+36
+   this.goal=this.auto?clamp(y,327,491):null
+  },
   answer(){
-   if(this.ready>0)return
-   this.help=1.08;this.ready=1.3
-   if(this.velocity<1)this.auto=true
-   this.stumble=0;this.goal=null
-   r.sound(this.stage===3?'wooden':'swish')
+   if(this.waiting){this.auto=false;this.retrieve()}
+   else this.auto=this.label!=='停步'
+   this.goal=null
   },
-  spill(){
-   if(this.stumble>0||this.help>0)return
-   this.stumble=.91;this.slosh=1
-   r.sound('splash');r.flags.spills=(r.flags.spills||0)+1
-   this.say('哎呀，濺咗少少！',1.1)
+  retrieve(){
+   if(!this.waiting)return
+   this.fetch=.001;r.sound('swish');this.say('吓？今晚加餸呀？',1.04)
   },
   tick(dt,x=0,y=0){
    if(this.d>=finish)return true
    if(!(dt>0))return false
-   const assisted=r.flags.support!==false
    this.t+=dt
-   for(const key of ['help','ready','stumble'])this[key]=max(0,this[key]-dt)
-   const old=this.d,oldY=this.y,sectionBefore=this.stage
-   const stick=abs(x)>.12||abs(y)>.12
+   const old=this.d,oldY=this.y,stick=abs(x)>.12||abs(y)>.12
    if(stick){this.auto=false;this.goal=null}
-   if(x<-.1){this.help=0;this.auto=false}
    const guide=trail(old+42,team)
-   const running=this.auto||x>.12||abs(y)>.12&&x>=-.12
-   const target=this.help>0?guide:this.goal
-   const sy=target!==null?clamp((target-this.y)/16,-1,1):y
-   this.vy+=(sy*180-this.vy)*(1-Math.exp(-dt*23))
+   const forward=this.auto?1:x>.12?clamp(x*1.14):0
+   const sy=this.auto?clamp(((this.goal??guide)-this.y)/18,-1,1):y
+   this.vy+=(sy*172-this.vy)*(1-Math.exp(-dt*19))
    this.y=clamp(this.y+this.vy*dt,327,491)
-   const miss=abs(this.y-guide)
-   const steer=1-.41*smooth((miss-(assisted?33:23))/63)
-   const forward=running&&x>-.12?clamp(this.auto?1:Math.hypot(x,y)*1.1,0,1):0
-   const targetSpeed=forward*pace*steer*(this.stumble>0?.56:1)
-   this.velocity+=(targetSpeed-this.velocity)*(1-Math.exp(-dt*(forward?15:34)))
+   this.velocity+=(forward*pace-this.velocity)*(1-Math.exp(-dt*(forward?14:30)))
    if(this.velocity<.15)this.velocity=0
-   let next=min(finish,old+this.velocity*dt)
-   this.blocked=false
-   // Children cannot run through a pushchair. Preserve lateral movement
-   // and enough approach space for a thumb, even in the assisted mode.
-   for(const x of prams){
-    if(old>x+59||next<x-83)continue
-    const side=opposing(x,team)
-    if(abs(this.y-side)<(assisted?63:74)){
-     if(old<=x-83){
-      next=x-83;this.velocity=0;this.blocked=true
-     }else this.y=side+(side<middle?1:-1)*(assisted?63:74)
-    }
-   }
-   this.d=next
-   const dx=next-old,dy=this.y-oldY
+   this.d=min(finish,old+this.velocity*dt)
+   const dx=this.d-old,dy=this.y-oldY
    const travel=Math.hypot(dx,dy/.55)
-   const p={x:next,y:this.y,speed:travel/dt,vx:dx/dt,vy:dy/dt,drive:pace}
-   if(this.a.update(dt,p,travel,this.height,1)&&this.t>this.lastFoot+.25){
-    this.lastFoot=this.t;r.sound(this.stage===4?'wooden':'step')
+   const p={x:this.d,y:this.y,speed:travel/dt,vx:dx/dt,vy:dy/dt,drive:pace}
+   if(this.a.update(dt,p,travel,this.height,1)&&this.t>this.lastFoot+.2){
+    this.lastFoot=this.t;r.sound('step')
    }
-   if(next>=finish)return true
-   if(sectionBefore!==this.stage||old===0&&next>0){
-    const words=chatter[this.stage]
-    this.say(!team&&words[1]?words[1]:words[0])
-    if(this.stage===6)r.sound('birds')
-   }
-   if(dx>0){
-    for(const x of posts)if(x>old&&x<=next&&abs(opposing(x,team)-this.y)<(assisted?48:59))this.spill()
-    for(const b of balls)if(b>old&&b<=next){
-     r.sound('bounce')
-     if(abs(opposing(b,team)-this.y)<(assisted?58:66))this.spill()
+   if(old===0&&dx>0)this.say(team?'借問聲，隊尾喺邊呀？':'小白，帶路呀！')
+   if(team){
+    if(!this.joined&&this.d>575&&this.d<1460&&abs(this.y-guide)<24){
+     this.joined=true;this.say('我係……豆腐隊代表！');r.sound('swish')
     }
-    for(const b of beams)if(old<b&&next>=b){
-     if(this.help>0||abs(this.y-trail(b,team))<(assisted?20:11)){
-      r.sound('wooden');this.say('嘿，冇跌到！',1)
-     }else this.spill()
+    if(this.joined)this.inLine=min(1,this.inLine+dt*.86)
+   }else{
+    if(this.waiting&&this.velocity<18){
+     this.pause+=dt
+     if(this.pause>.32)this.retrieve()
+    }else this.pause=0
+    if(this.fetch>0){
+     this.fetch=min(2,this.fetch+dt)
+     if(this.fetch>=.74&&!this.found){
+      this.found=true;r.sound('bounce');this.say('嘩，小白，你隻嘴咁方便嘅！')
+     }
     }
-    for(const b of stones)if(old<b&&next>=b&&abs(this.y-trail(b,team))>(assisted?42:32))this.spill()
    }
-   const wobble=this.help>0?0:clamp((p.vy*.0029+sin(this.t*13)*this.stumble+.4*sin(next/41)*smooth(miss/90)*this.velocity/pace),-1,1)
+   if(old<1850&&this.d>=1850)this.say(team?(this.joined?'全隊，向屋企跑！':'我行呢邊仲快！'):this.found?'一個捧豆腐，一個擔住個波。':'媽媽，我哋返嚟喇！')
+   const wobble=clamp(p.vy*.0027+.23*sin(this.d/41)*this.velocity/pace,-1,1)
    this.slosh+=(wobble-this.slosh)*(1-Math.exp(-dt*14))
-   return false
+   return this.d>=finish
   },
   render(g){picture(g,this,r)}
  }

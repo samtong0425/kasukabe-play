@@ -107,7 +107,7 @@ function steam(g,t){
 }
 function player(g,r,x,y,h,dir,pose){
  floorShadow(g,x,y-1,h*.32,h*.061)
- drawKid(g,{x,y},{shown:dir,rest:1},h,r.t,pose)
+ drawKid(g,{x,y},{shown:dir,rest:1,phase:0},h,r.t,pose)
 }
 export function renderView(g,shot,r,emotion){
  const t=r.t,pose=r.pose(),age=t-r.until+1.75

@@ -40,7 +40,7 @@ function arrow(g,x,y,k,side=false,colour='#ffd459'){
 }
 export function markTarget(g,r){
  const t=r.t,a=r.focus
- if(!a||r.recover>0)return
+ if(!a||r.recover>0||a.id==='snack'&&r.room.cookieAction)return
  const q=r.circle
  if(q&&t-q.at<.6){
   const k=(t-q.at)/.6
@@ -54,10 +54,16 @@ export function markTarget(g,r){
   return
  }
  if(r.selected||r.age<.38||r.p.moving&&r.still<1)return
- const side=a.x>850||a.id==='corner'
+ // The second route is a part of the drawing, not another menu.
+ const alternate={chase:[151,244],lost:[916,185],market:[894,381],passed:[113,156]}[r.step]
+ if(alternate&&!r.selected&&(r.age<5||r.still>3||r.pulse>t)){
+  const [x,y]=alternate
+  if(Math.abs(a.x-x)>65)arrow(g,x,y+3*sin(t*4.6),.96,r.step==='market','#fffbca')
+ }
+ const side=(a.x>850&&a.id!=='short')||a.id==='corner'
  const y=({book:357,deliver:354,mother:98,door:150,snack:430,exit:158,shoes:391,
    give:104,pay:136,take:215,line:375,ask:118,greet:170,seat:145,listen:115,lift:166,
-   crossing:293,excuse:119,race:218,indoor:125,indoors:360})[a.id]??a.y-11
+   crossing:293,excuse:119,race:218,indoor:125,indoors:360,wait:244,short:185,shortcut:156})[a.id]??a.y-11
  const x=a.id==='corner'?69:side?891:a.x
  const bump=4*sin(t*4.6)
  if(r.age<4.7||r.still>3||r.pulse>t||r.step==='join'||r.step==='sitting'){
@@ -75,20 +81,26 @@ export function roomLayers(g,r,roles){
  const z=r.p.x>585?368.1:502.1
  roles.push([z,()=>{
   if(r.flags.book&&r.chapter===1)drawComic(g,371,382,62)
-  if(r.step==='ask'&&r.cut?.id!=='coin'){
-   drawBasin(g,553,349,67,{full:false,t});coin(g,512,365,13)
+  if((r.step==='comic'||r.step==='ask')&&r.cut?.id!=='coin'){
+   shadow(g,549,368,35);drawBasin(g,549,353,67,{full:false,t});coin(g,521,361,16)
   }
-  if(r.step==='placed'||r.step==='decide'){
+  if(r.step==='placed'||r.step==='decide'||r.step==='free'){
    shadow(g,440,403,55);drawBasin(g,440,383,115,{full:true,slosh:.21*Math.exp(-2*r.age)*sin(12*t),t})
   }
  }])
  if(r.chapter===8){
-  const f=r.step==='deliver'?0:r.step==='decide'?1:smooth((r.age-.4)/2.5)
+  const free=r.step==='free',f=r.step==='deliver'?0:r.step==='decide'||free?1:smooth((r.age-.4)/2.5)
   const x=707-171*f,y=499-6*f
   roles.push([513,()=>{
    shadow(g,x,y,48)
-   baby(g,x,y,117,t,{walk:f>0&&f<1,face:-1,reach:f===1?.72+.24*sin(t*5):0})
-   if(f===1)rays(g,x+32,y-100,.75)
+   const joyful=free&&r.giggleUntil>r.t
+   baby(g,x,y-(joyful?5*Math.abs(sin(t*8)):0),117,t,{walk:f>0&&f<1,face:-1,
+    joy:joyful,tilt:joyful?.15*sin(11*t):0,reach:free?.12:f===1?.72+.24*sin(t*5):0})
+   if(r.step==='decide'){
+    const hug=r.selection===1,blink=.85+.1*sin(t*6)
+    if(hug)rays(g,x+32,y-100,blink)
+    else rays(g,470,354,blink)
+   }else if(f===1&&!free)rays(g,x+32,y-100,.75)
   }])
  }
 }

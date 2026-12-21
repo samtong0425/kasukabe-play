@@ -1,8 +1,10 @@
+import {photoBook} from './album15.js'
+import {frameViewport,actorOnScreen,overlaps,projectedHit,scopeOf,deflect} from './viewport15.js'
 import {loadViews} from './views.js'
 import {checkpoint} from './episode.js'
 import {Feature,activityNames} from './feature.js'
 import {makeReel} from './reel12.js'
-import {places,labels,beats,decisions} from './route.js'
+import {places,labels,beats,decisions,saveKey} from './route.js'
 import {info} from './cueC.js'
 import {Room} from './play.js'
 import {loadProps} from './table.js'
@@ -10,19 +12,21 @@ import {createAudio} from './audio.js'
 const $=s=>document.querySelector(s)
 const stage=$('#stage'),c=$('canvas'),g=c.getContext('2d',{alpha:false})
 const bg=new Image(),menu=$('#menu'),begin=$('#begin'),pad=$('#pad'),thumb=$('#thumb')
-let r=null,prev=0,cut=0,H=540,muted=false,hold=false,testing=false,pausedByRotation=false
+let r=null,prev=0,cut=0,H=540,muted=false,hold=false,testing=false
 let ax=0,ay=0,drag=null,finger=null,contextLabel='',showUntil=-1,message=''
-const held=new Set(), assets={bg}
+const held=new Set(), assets={bg},actionButton=$('#action')
+let pressing=null,keyAction=null,perimeter=null
 const movie=makeReel()
 const theatre=$('#theatre'),objective=$('#objective'),choices=$('#choices'),credits=$('#credits')
 const options=[...choices.querySelectorAll('button')]
+const book=photoBook($('#memories'),$('#prints'),()=>audio.fx('paper'))
 const tapes=[...credits.querySelectorAll('[data-tape]')]
 let mode='title',askAgain=false,lastChoice='',lastCredit='',artReady=false
 function ready(){
  const s=checkpoint()
  $('#fresh').hidden=!s?.flags.delivered
  label('#begin',s?(s.flags.delivered?'重看結局':'繼續買豆腐'):'開始買豆腐')
- label('#help',s?(s.flags.delivered?'已送達豆腐，可重玩最後一幕或重新出發':'第 '+beats[s.step][0]+' 幕　'+(activityNames[s.flags.play?.id]||beats[s.step][2])):'第 246 集 C　八幕故事，九項挑戰　·　推控制桿或點畫面走動')
+ label('#help',s?(s.flags.delivered?'已送達豆腐，可重玩最後一幕或重新出發':'第 '+beats[s.step][0]+' 幕　'+(activityNames[s.flags.play?.id]||beats[s.step][2])):'推控制桿或點地面走動　·　輕點人物和物件互動')
 }
 function episodeTime(){
  const sec=Math.floor(r.flags.finishTime??r.elapsed)
@@ -56,11 +60,14 @@ function chapterUI(){
     b.querySelector('span').textContent=pair[i][1]
     b.querySelector('small').textContent=pair[i][2]
    })
-   choices.classList.toggle('timed',r.choice==='finish')
+   choices.classList.toggle('final',r.choice==='finish')
    choices.setAttribute('aria-label',r.task)
   }
-  options.forEach((b,i)=>b.classList.toggle('selected',i===r.selection))
-  if(r.choice==='finish')$('#choices i').style.transform='scaleX('+Math.max(0,1-(r.t-r.choiceFrom)/4)+')'
+  options.forEach((b,i)=>{
+   const selected=i===r.selection
+   b.classList.toggle('selected',selected)
+   if(b.getAttribute('aria-pressed')!==String(selected))b.setAttribute('aria-pressed',String(selected))
+  })
  }
  lastChoice=r.choice
  if(r.ended&&lastCredit!==r.branch){
@@ -78,8 +85,8 @@ function chapterUI(){
 function showMenu(){
  if(!r)return
  const ep=mode==='story'
- label('#goal',ep?r.plate+'　'+r.task:'左邊是飯廳，正後方是走廊')
- label('#tip',ep&&r.mini?'用控制桿或直接點畫面。右下角按鈕會隨情況改變。':ep&&r.carry==='full'?'直路可以跑，轉彎前收慢，停步讓水面回穩。':'推控制桿或點地面移動，按右下角手掌互動。')
+ label('#goal',ep?r.task:'左邊是飯廳，正後方是走廊')
+ label('#tip',ep&&r.choice?'點選答案，或推左、右再按「確認」。':ep&&r.mini?'用控制桿或直接點畫面。右下角按鈕會隨情況改變。':ep&&r.carry==='full'?'直路可以跑，轉彎前收慢，停步讓水面回穩。':'推控制桿或點地面移動，按右下角手掌互動。')
  $('#progress').hidden=!ep
  $('#assist').hidden=!ep
  if(ep){
@@ -119,6 +126,7 @@ $('#music').onclick=()=>{
 const voiceBtns=Array.from(document.querySelectorAll('[data-voice]'))
 function sayNotice(msg,secs=1.8){message=msg;showUntil=r.t+secs}
 function size(){
+ perimeter=null
  if(!c.clientWidth||!c.clientHeight)return
  const cw=c.clientWidth,ch=c.clientHeight
  H=540;cut=0
@@ -131,6 +139,7 @@ function size(){
 }
 function paint(){
  r.render(g)
+ if(mode==='story')book.capture(r,c)
  if(r.title){stage.classList.toggle('listening',audio.speaker==='mom');return}
  chapterUI();stage.classList.toggle('done',r.free)
  stage.classList.toggle('shot',!!r.shot||r.camera.k>1.35)
@@ -138,17 +147,21 @@ function paint(){
  label('#film time','0:'+String(left).padStart(2,'0'))
  $('#film i').style.transform='scaleX('+Math.max(0,1-r.t/20)+')'
  label('#sub',r.text)
- const activeActor=r.mini?.p||r.p
- const fadePad=activeActor.x<204&&activeActor.y>369,fadeAct=activeActor.x>760&&activeActor.y>355
+ const activeActor=actorOnScreen(r)
+ if(!perimeter&&!r.shot&&!r.ended){
+  perimeter={pad:projectedHit(pad,c),action:projectedHit(actionButton,c)}
+ }
+ const fadePad=overlaps(activeActor,perimeter?.pad),fadeAct=overlaps(activeActor,perimeter?.action)
  stage.classList.toggle('byPad',fadePad)
  stage.classList.toggle('byAct',fadeAct)
  const blocked=!muted&&audio.status!=='running'&&!hold&&r.t>.31
  let msg=mode==='story'&&r.reel?r.hint:mode==='story'?(blocked?'輕點一下開啟聲音':showUntil>r.t?message:r.hint):blocked?'輕點一下開啟聲音':showUntil>r.t?message:r.t<4.68&&!r.startedMoving?'推控制桿，或輕點地面走動':r.t>=20&&r.t<24.2?'左邊是飯廳，正後方是走廊':''
  label('#notice',msg)
- const action=mode==='story'?r.nearest[1]:r.t<5.3?'回應':r.nearest[1]
+ const action=r.choice?'確認':mode==='story'?r.nearest[1]:r.t<5.3?'回應':r.nearest[1]
  if(contextLabel!==action){
   label('#action span',action)
   $('#action').setAttribute('aria-label',action)
+  actionButton.classList.toggle('long',action.length>3)
   contextLabel=action
  }
 }
@@ -182,7 +195,7 @@ function advance(){
  prev=now
  if(!r||hold||document.hidden||portrait.matches||elapsed<=0)return
  if(r.title){r.t+=elapsed;return}
- const [x,y]=axis()
+ let [x,y]=axis()
  const n=Math.min(600,Math.ceil(elapsed*120))
  const slow=elapsed>.18
  // When a frame is late, discard stale Foley but keep the last 180 ms
@@ -190,7 +203,12 @@ function advance(){
  const room=r.room||r
  for(let j=0;j<n;j++){
   if(slow)room.catchingUp=(n-1-j)*elapsed/n>.18
+  const before=scopeOf(r)
   r.tick(elapsed/n,x,y)
+  if(before!==scopeOf(r)){
+   clearPad()
+   x=y=0
+  }
  }
  if(slow){room.catchingUp=false;restoreLine()}
 }
@@ -204,8 +222,21 @@ function frame(){
  }
  requestAnimationFrame(frame)
 }
+function center(){
+ drag=null;ax=ay=0;thumb.style.transform='';pad.classList.remove('drag')
+}
+function releaseInput(input,cancel=false){
+ if(input?.owner!==scopeOf(r)||!r?.mini)return
+ if(r.release)r.release(cancel)
+ else r.mini.release?.(cancel)
+}
 function clearPad(){
- held.clear();drag=null;finger=null;ax=ay=0;thumb.style.transform='';pad.classList.remove('drag')
+ releaseInput(pressing||keyAction,true)
+ if(finger?.owner===r?.mini&&!pressing&&!keyAction)releaseInput(finger,true)
+ held.clear();pressing=keyAction=finger=null;center()
+ actionButton.classList.remove('pressed')
+ // A fresh touch can arrive before the next animation frame.
+ if(r&&mode==='story')r.axisHeld=r.axisBlock=r.heldChoice=false
 }
 function beginPlay(kind='story',save=null){
  if(!r||portrait.matches)return
@@ -214,9 +245,9 @@ function beginPlay(kind='story',save=null){
  audio.reset();audio.stopVoice();audio.pause(false);audio.unlock()
  movie.stop();movie.freeze(false);movie.sound(!muted)
  mode=kind;lastChoice='';lastCredit='';askAgain=false
- if(kind==='story')r=new Feature(assets,audio,save,movie)
+ if(kind==='story'){r=new Feature(assets,audio,save,movie);book.start(r)}
  else {r=new Room(bg,audio);r.reset(false)}
- stage.className='';begin.blur();theatre.blur();c.focus({preventScroll:true});paint()
+ perimeter=null;stage.className='';begin.blur();theatre.blur();c.focus({preventScroll:true});paint()
  if(audio.voiceStatus==='unavailable')sayNotice('對白未能載入，已開啟字幕')
 }
 function restoreLine(){
@@ -225,16 +256,17 @@ function restoreLine(){
  if(a&&!muted&&!audio.voicing(audio.language+a[0]))audio.say(a[0],a[1])
 }
 function pause(reason=''){
+ if(book.open)book.close()
  if(!r||r.title||hold)return
- advance();r.mini?.release?.()
+ advance();clearPad()
  if(mode==='story'&&r.mini)r.save()
- movie.freeze(true);clearPad();hold=true;audio.pause(true)
+ movie.freeze(true);hold=true;audio.pause(true)
  showMenu();label('#feedback',reason||(mode==='story'?(r.storage?'已玩 '+episodeTime()+'　進度儲存在此瀏覽器':'此瀏覽器未能儲存進度'):fps()||'可切換配音或試聽'))
  menu.showModal()
 }
 function resume(){
  if(!hold||portrait.matches)return
- testing=false;hold=false;resetMeter();prev=performance.now();menu.close();audio.stopVoice();audio.pause(false);audio.unlock();movie.freeze(false);restoreLine()
+ testing=false;hold=false;resetMeter();prev=performance.now();menu.close();c.focus({preventScroll:true});audio.stopVoice();audio.pause(false);audio.unlock();movie.freeze(false);restoreLine()
 }
 function setMute(on){
  muted=on;movie.sound(!muted);audio.mute(muted)
@@ -266,16 +298,27 @@ function chooseLang(){
  if(!r||r.title)return
  audio.unlock();if(mode!=='story'||!r.speech){audio.stopVoice();restoreLine()}sayNotice(lang+'配音')
 }
-const portrait=matchMedia('(max-aspect-ratio:1/1)')
-window.addEventListener('resize',()=>{size();if(portrait.matches)pause('橫放手機後可繼續')})
+const {portrait,update:fit}=frameViewport(stage,size,reason=>{clearPad();pause(reason)})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause('已暫停，進度保留在這一刻');else prev=0})
-window.addEventListener('blur',clearPad)
+window.addEventListener('blur',()=>{clearPad();pause('已暫停，點「繼續玩」返回')})
 window.addEventListener('pagehide',()=>pause())
-function start(){if(artReady)beginPlay('story',checkpoint())}
+async function start(){
+ if(!artReady||begin.disabled)return
+ const s=checkpoint()
+ if(s&&!assets.waitForScene(s.step,s.flags)){
+  begin.disabled=true;label('#begin','載入街景中…')
+  const loaded=await preloadStreet()
+  begin.disabled=false
+  if(!r.title)return
+  if(!loaded){label('#begin','再試一次');label('#help','街景暫時未能載入，已保留進度。');return}
+  ready()
+ }
+ beginPlay('story',s)
+}
 begin.onclick=start
 function freshRun(){
  if(!artReady||portrait.matches)return
- try{localStorage.removeItem('kasukabe.246C.1')}catch{}
+ try{localStorage.removeItem(saveKey)}catch{}
  beginPlay('story')
 }
 $('#fresh').onclick=$('#allAgain').onclick=freshRun
@@ -283,7 +326,11 @@ theatre.onclick=()=>beginPlay('theatre')
 objective.onclick=()=>{r.noteAim();paint()}
 options.forEach((b,i)=>b.onclick=()=>{if(!hold&&r.choice){clearPad();r.pick(i);c.focus({preventScroll:true});paint()}})
 for(const b of tapes)b.onclick=()=>{if(!hold&&r.ended){lastCredit='';r.tape(b.dataset.tape);paint()}}
-$('#other').onclick=()=>{lastCredit='';r.enter('placed',true);paint()}
+$('#other').onclick=()=>{clearPad();lastCredit='';r.enter('placed',true);paint()}
+$('#explore').onclick=()=>{
+ if(hold||!r.ended)return
+ clearPad();lastCredit='';r.enter('free',true);c.focus({preventScroll:true});paint()
+}
 $('#home').onclick=$('#finishHome').onclick=titleScreen
 $('#assist').onclick=()=>{r.flags.support=!r.flags.support;r.save();showMenu();label('#feedback',r.flags.support?'連續失衡兩次後，減弱震動。':'保留原有震動幅度。')}
 
@@ -307,49 +354,111 @@ $('#test').onclick=()=>{
  setTimeout(()=>{if(hold&&testing&&sample===sampleNo)label('#feedback',audio.status==='running'&&audio.speaker?'正在試聽媽媽的聲音':'請檢查手機音量或重新試聽')},500)
 }
 menu.oncancel=e=>{e.preventDefault();resume()}
-function interact(){
- if(hold||!r||r.title)return
- audio.unlock();advance();r.answer()
+function atPlay(){return r&&!hold&&!portrait.matches&&!r.title}
+function claim(e){
+ if(!atPlay()||e.button!==0)return null
+ e.preventDefault()
+ const owner=scopeOf(r)
+ audio.unlock();advance()
+ if(owner!==scopeOf(r))return null
+ e.currentTarget.setPointerCapture(e.pointerId)
+ return {id:e.pointerId,owner,button:e.currentTarget.getBoundingClientRect()}
 }
-$('#action').onclick=interact
-function track(e){
- if(e.pointerId!==drag)return
+function strike(input){
+ r.answer()
+ if(input.owner!==scopeOf(r))clearPad()
+}
+function inside(b,e,pad=0){
+ return e.clientX>=b.left-pad&&e.clientX<=b.right+pad&&e.clientY>=b.top-pad&&e.clientY<=b.bottom+pad
+}
+actionButton.onpointerdown=e=>{
+ if(pressing||keyAction)return
+ const input=claim(e);if(!input)return
+ pressing=input
+ actionButton.classList.add('pressed')
+ // A held action starts immediately; choice confirmation is cancellable.
+ if(!r.choice)strike(input)
+}
+actionButton.onpointermove=e=>{
+ if(pressing?.id===e.pointerId&&!inside(pressing.button,e,13))endAction(e,true)
+}
+function endAction(e,cancel=false){
+ if(e.pointerId!==pressing?.id)return
  advance()
- const b=pad.getBoundingClientRect(),rad=b.width*.302
- let x=(e.clientX-b.left-b.width*.5)/rad,y=(e.clientY-b.top-b.height*.5)/rad
- if(Math.abs(x)<Math.abs(y)*.105)x=0
- if(Math.abs(y)<Math.abs(x)*.105)y=0
- const m=Math.max(1,Math.hypot(x,y))
- ax=x/m;ay=y/m
- thumb.style.transform='translate('+(ax*rad)+'px,'+(ay*rad)+'px)'
+ const input=pressing
+ pressing=null;actionButton.classList.remove('pressed')
+ if(!input||input.owner!==scopeOf(r))return
+ const abort=cancel||e.type!=='pointerup'||!inside(input.button,e,13)
+ if(r.choice){if(!abort)strike(input)}
+ else releaseInput(input,abort)
+}
+actionButton.onpointerup=actionButton.onpointercancel=actionButton.onlostpointercapture=endAction
+// Keyboard and assistive technology synthesize detail=0 clicks.
+actionButton.onclick=e=>{
+ if(e.detail!==0||!atPlay()||pressing||keyAction)return
+ advance()
+ const input={owner:scopeOf(r)}
+ strike(input);releaseInput(input)
+}
+function track(e){
+ if(e.pointerId!==drag?.id)return
+ advance()
+ if(!drag||drag.owner!==scopeOf(r))return center()
+ const {x,y,radius}=deflect(drag.button,e.clientX,e.clientY)
+ ax=x;ay=y
+ thumb.style.transform='translate('+(ax*radius)+'px,'+(ay*radius)+'px)'
 }
 pad.onpointerdown=e=>{
- if(hold||!r||r.title||drag!=null)return
- e.preventDefault();drag=e.pointerId;pad.setPointerCapture(drag);pad.classList.add('drag');track(e)
+ if(drag)return
+ const input=claim(e);if(!input)return
+ drag=input;pad.classList.add('drag');track(e)
 }
 pad.onpointermove=track
 pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
- if(e.pointerId!==drag)return
- advance()
- ax=ay=0;drag=null;thumb.style.transform='';pad.classList.remove('drag')
+ if(e.pointerId!==drag?.id)return
+ advance();center()
 }
 function toWorld(e){
  const b=c.getBoundingClientRect()
  return [(e.clientX-b.left)*960/b.width,(e.clientY-b.top)*H/b.height+cut]
 }
 c.onpointerdown=e=>{
- if(!r||hold||r.title||finger!==null)return
- advance();finger=e.pointerId;c.setPointerCapture(finger);r.tap(...toWorld(e))
+ if(finger)return
+ const input=claim(e);if(!input)return
+ finger=input
+ input.point=toWorld(e)
+ if(r.choice)return
+ r.tap(...input.point)
+ if(input.owner!==scopeOf(r))clearPad()
 }
 c.onpointermove=e=>{
- if(!hold&&e.pointerId===finger&&r?.mini?.drag){
-  advance();r.mini?.drag?.(...toWorld(e))
+ if(e.pointerId!==finger?.id||hold)return
+ if(r.choice){
+  const [x,y]=toWorld(e)
+  if(Math.hypot(x-finger.point[0],y-finger.point[1])>24)finger=null
+  return
+ }
+ if(finger.owner===r.mini&&r.mini?.drag){
+  advance()
+  if(finger&&finger.owner===r.mini)r.mini.drag(...toWorld(e))
  }
 }
 c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{
- if(e.pointerId===finger){finger=null;r.mini?.release?.()}
+ if(e.pointerId!==finger?.id)return
+ advance()
+ const input=finger;finger=null
+ if(!input||input.owner!==scopeOf(r))return
+ const cancel=e.type!=='pointerup'||!inside(input.button,e)
+ if(r.choice){
+  const [x,y]=toWorld(e)
+  if(!cancel&&Math.hypot(x-input.point[0],y-input.point[1])<24){
+   r.tap(...input.point)
+   if(input.owner!==scopeOf(r))clearPad()
+  }
+ }else if(input.owner===r.mini&&!pressing&&!keyAction)releaseInput(input,cancel)
 }
 window.onkeydown=e=>{
+ if(book.open)return
  if(!r||portrait.matches||e.altKey||e.metaKey||e.ctrlKey)return
  const k=e.code
  if(e.target.tagName==='BUTTON'&&(k==='Space'||k==='Enter')&&e.target.matches(':focus-visible'))return
@@ -359,32 +468,63 @@ window.onkeydown=e=>{
  }
  if(hold)return
  if(k==='KeyM'&&!e.repeat){setMute(!muted);return}
- if(mode==='story'&&r.choice&&['Digit1','Digit2'].includes(k)&&!e.repeat){r.pick(k==='Digit1'?0:1);return}
+ if(mode==='story'&&r.choice&&['Digit1','Digit2'].includes(k)&&!e.repeat){clearPad();r.pick(k==='Digit1'?0:1);return}
  if(k==='KeyR'&&!e.repeat){if(mode==='theatre')beginPlay('theatre');else pause();return}
  if(/^Arrow|^Key[WASD]$/.test(k)){
   e.preventDefault()
+  if(e.repeat)return
   if(r.title)start()
   advance();held.add(k)
  }else if(['Enter','Space','KeyE'].includes(k)){
   e.preventDefault()
-  if(!e.repeat){if(r.title)start();else interact()}
+  if(!e.repeat&&!pressing&&!keyAction){
+   if(r.title){start();return}
+   advance();keyAction={owner:scopeOf(r),id:k};strike(keyAction)
+  }
  }
 }
-window.onkeyup=e=>{advance();held.delete(e.code)}
+window.onkeyup=e=>{
+ advance();held.delete(e.code)
+ if(keyAction?.id===e.code){releaseInput(keyAction);keyAction=null}
+}
 document.oncontextmenu=e=>e.preventDefault()
+let pendingStreet=null
+const streetKeys=[...places,'run12','dash12','turn12','street12']
+async function image(src){
+ const im=new Image();im.src=src
+ await im.decode();return im
+}
 async function readPlate(key){
- const im=new Image()
- im.src=['partition','run12','dash12'].includes(key)?key+'.webp':'places/'+key+'.webp'
- await im.decode();assets[key]=im
+ if(!assets[key])assets[key]=await image((['partition','run12','dash12'].includes(key)?'':'places/')+key+'.webp')
+ return assets[key]
+}
+function preloadStreet(){
+ if(!pendingStreet)pendingStreet=Promise.allSettled(streetKeys.map(readPlate)).then(()=>{
+  pendingStreet=null
+  return streetKeys.every(key=>!!assets[key])
+ })
+ return pendingStreet
+}
+assets.waitForScene=step=>{
+ if(beats[step]?.[1]==='room'||streetKeys.every(key=>!!assets[key]))return true
+ preloadStreet();return false
 }
 bg.src='./tatami.webp'
 try{
- await Promise.all([bg.decode(),loadProps(),loadViews()])
- r=new Room(bg,audio);size();requestAnimationFrame(frame)
+ await Promise.all([bg.decode(),loadProps(),loadViews(src=>src==='partition.webp'?readPlate('partition'):image(src))])
+ r=new Room(bg,audio);fit();requestAnimationFrame(frame)
  theatre.disabled=false
- await Promise.all([audio.ready,...[...places,'partition','run12','dash12','turn12','street12'].map(readPlate)])
- for(const el of voiceBtns)el.disabled=false
- artReady=true;begin.disabled=false;ready();movie.prime('horn',audio.language)
+ const s=checkpoint()
+ const remote=s&&beats[s.step]?.[1]!=='room'
+ if(remote)label('#begin','載入街景中…')
+ else{artReady=true;begin.disabled=false;ready()}
+ audio.ready.then(()=>{for(const el of voiceBtns)el.disabled=false})
+ if(!s)movie.prime('horn',audio.language)
+ const loaded=await preloadStreet()
+ if(remote){
+  artReady=true;begin.disabled=false;ready()
+  if(!loaded){label('#begin','再試一次');label('#help','街景暫時未能載入，已保留進度。')}
+ }
 }catch(err){
  console.error(err);begin.textContent='重新載入';begin.disabled=false;begin.onclick=()=>location.reload()
 }

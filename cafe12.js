@@ -1,9 +1,11 @@
-// 246-C, café table. Four directions stand for four different bits of
-// acting. The travelling heart crosses the table only while Shin listens.
-import {drawKid,Acting} from './shin.js'
+// Sitting is optional. Listening to the table, getting caught, and
+// leaving are independent actions. A completed gag never locks the exit.
+import {drawKidHead} from './shin.js'
+import {shinPaint} from './cels.js'
+import {info} from './cueC.js'
 import {drawBasin} from './basin.js'
 
-const {sin,cos,PI,abs,max,min}=Math
+const {sin,PI,abs,max,min}=Math
 const clamp=(n,l=0,h=1)=>max(l,min(h,n))
 const smooth=n=>clamp(n)**2*(3-2*clamp(n))
 const ink='#402827',shadow='#76453239',lip='#9a3642'
@@ -19,10 +21,9 @@ function oval(g,x,y,w,h,c,edge=0,angle=0,pen=ink){
  if(c){g.fillStyle=c;g.fill()}
  if(edge){g.lineWidth=edge;g.strokeStyle=pen;g.stroke()}
 }
-function heart(g,x,y,size,a=0,c='#ee5880',outlined=false){
+function heart(g,x,y,size,a,c){
  g.save();g.translate(x,y);g.rotate(a);g.scale(size/32,size/32)
  const d='M0 -7C-19 -49 -53 -15 -26 10Q-16 19 0 30Q12 22 22 12C57 -18 17 -46 0 -7Z'
- if(outlined)cel(g,d,'#fff9dd',11,'#fffee7')
  cel(g,d,c,2.3,'#782d3e')
  cel(g,'M-22 -9Q-22 -18 -14 -17',null,4,'#ffd8d7')
  g.restore()
@@ -50,21 +51,22 @@ function face(g,m,him,open,alarm,talk){
   cel(g,'M-64 19Q-60 28 -62 33M20 33L36 47L28 52',null,1.6)
   cel(g,'M-40 -39L-34 -5Q-11 -37 27 -61L30 -90Z',hair,1.4,hair)
  }
- const shut=(m.t+(him?.8:0))%3.3<.12
- const k=alarm?1:open?.5:0
+ const peek=m.rang&&m.mode==='listen'&&m.ring<(him?.56:.78)
+ const shut=!alarm&&!peek&&(m.t+(him?.8:0))%3.3<.12
+ const k=alarm?1:peek?.74:open?.5:0
  g.save();g.translate(-2,-10*k)
  cel(g,'M-33 3Q-20 -12 -5 1M18 0Q30 -13 38 0',null,2,him?ink:'#99514a')
  g.restore()
  for(const side of [-1,1]){
   const x=side<0?-15:28,y=him?17:19
-  if(shut||(!alarm&&him)){
+  if(shut||(!peek&&!alarm&&him)){
    g.save();g.translate(x,y)
    cel(g,'M-11 3Q0 -6 11 0Q0 3 -11 3Z','#2c1d20',1.5)
    g.restore()
   }else{
-   const h=alarm?14:7.5
+   const h=alarm?14:peek?10:7.5
    oval(g,x,y,12,h,'#2a1a20',1,-.12)
-   oval(g,x+(alarm?-1:3),y-1,3.1,3,'#fffbe7')
+   oval(g,x+(alarm||peek?5:3),y+(alarm||peek?3:-1),3.1,3,'#fffbe7')
    g.save();g.translate(x,y-(alarm?9:5))
    cel(g,'M-14 -2Q0 -18 12 -2',null,1.35)
    g.restore()
@@ -74,14 +76,15 @@ function face(g,m,him,open,alarm,talk){
  if(alarm){
   oval(g,32,84,9,12,lip,1.8,-.22)
   cel(g,'M-44 10Q-58 27 -48 29Q-41 30 -44 10Z','#d7faf4',1.3)
- }else if(talk)oval(g,him?34:37,him?84:82,him?7.3:6.3,6+3.1*sin(m.t*18),lip,1.8,-.18)
+ }else if(talk)oval(g,him?34:37,him?84:82,him?7.3:6.3,3+8*talk,lip,1.8,-.18)
  else cel(g,'M23 79Q32 86 41 80Q40 90 33 91Z','#a34a50',1.7)
 }
 function person(g,m,him){
- const sign=him?1:-1,active=m.target===-sign
+ const sign=him?1:-1,active=m.speaker===-sign
  const tissue=him?'#e6b99b':'#f4d8bd',blouse=him?'#9be46a':'#abe863'
- const startled=m.target===-2&&m.part<.74
- const tilt=(active?.022*sin(m.t*9):.02*sin(m.t*2+sign))+(startled?-.15:0)+m.pull*.08
+ const startled=m.startle(him)
+ const jolt=m.shock(him)
+ const tilt=(active?.022*sin(m.t*9):.02*sin(m.t*2+sign))-jolt*.115+m.pull*.047
  g.save();g.translate(him?109:851,353);g.scale(sign,1)
  g.save();g.translate(0,87);g.rotate(tilt);g.translate(0,-87)
  cel(g,'M-70 -57Q-21 -103 25 -94L90 -73Q133 -58 145 8L138 28L116 39L148 207L-139 204L-136 -25Z',blouse,2.3)
@@ -90,23 +93,34 @@ function person(g,m,him){
  heart(g,78,83,46,-.18,'#dc367f')
  g.save()
  g.translate(55+11*m.pull,-170+3*sin(m.t*2.5+sign))
- g.rotate(him?-.11:.06)
+ g.rotate((him?-.11:.06)+jolt*.12)
  g.scale(1.04,1.04)
- face(g,m,him,active,startled,active&&m.facing===m.target)
+ face(g,m,him,active,startled,active&&m.mouth)
  g.restore();g.restore()
- if(startled){
+ if(startled&&jolt>.72){
   cel(g,'M179 -241L203 -268M186 -219L221 -227M172 -253L178 -276',null,7,'#fffbe6')
   cel(g,'M179 -241L203 -268M186 -219L221 -227M172 -253L178 -276',null,3.5,'#9b4739')
  }
  g.restore()
 }
+// Each arm ends on a fixed registration. His fingertips follow the glass;
+// her hand draws back separately, a little after she notices the basin.
 function hand(g,m,him){
  const tissue=him?'#e6b99b':'#f4d8bd'
  g.save();g.translate(him?94:866,404);g.scale(him?1:-1,1)
- const extension=.82+.175*m.pull
- g.save();g.scale(extension,1)
- cel(g,'M-35 -25L47 -29L95 54L336 57Q352 48 364 54Q372 50 379 62Q387 64 384 74Q392 95 375 96Q354 102 333 95L64 108Q42 107 38 89Z',tissue,2.35)
- cel(g,'M345 57Q355 48 364 54L376 68M377 95Q381 83 376 79M365 97Q370 86 365 80M352 98Q358 84 352 79',null,1.8)
+ const x=him?m.cupX-94-21:866-(519+110*m.withdraw)
+ const y=him?66-41*m.reach:72-15*m.withdraw
+ const ex=him?58-18*m.reach:63+34*m.withdraw
+ g.fillStyle=tissue;g.lineWidth=2.3;g.strokeStyle=ink
+ g.beginPath()
+ g.moveTo(-35,-25);g.lineTo(47,-29);g.lineTo(ex+25,y-19)
+ g.lineTo(x+4,y-16);g.lineTo(x+6,y+20);g.lineTo(ex+7,y+36)
+ g.quadraticCurveTo(ex-17,y+36,ex-23,y+20);g.closePath()
+ g.fill();g.stroke()
+ g.save();g.translate(x,y)
+ if(him)g.rotate(-.34*m.reach)
+ cel(g,'M-9 -16 Q3 -28 15 -20 Q25 -23 30 -11 Q42 -10 38 1 Q48 18 29 20 Q5 29 -9 20',tissue,2.2)
+ cel(g,'M-4 -15 Q5 -25 15 -20 L25 -11 M29 20 Q33 7 28 4 M19 22 Q22 13 17 8 M7 22 Q9 14 4 9',null,1.6)
  g.restore()
  cel(g,'M-74 -92Q-48 -129 -17 -125L31 -116Q52 -96 72 -11L-39 19L-68 -34',him?'#9be46a':'#abe863',2.5)
  cel(g,'M-46 6L65 -21M21 -98L28 -81',null,1.6,'#629952')
@@ -115,204 +129,246 @@ function hand(g,m,him){
 function cafeTable(g){
  cel(g,'M-31 474C78 355 219 362 509 362Q852 364 984 466L985 566L-25 558Z','#e6f4df',2.35)
  cel(g,'M102 409Q383 329 835 403',null,3.7,'#fffce7')
- oval(g,478,451,58,9,shadow)
- g.save();g.translate(480,439)
+}
+function drink(g,m){
+ const x=m.cupX
+ oval(g,x,445,57,9,shadow)
+ g.save();g.translate(x,438)
+ oval(g,0,0,53,9,'#f9f5df',1.8)
+ oval(g,0,-2,41,5,'#d9e0d1',1.3)
+ // A little ice and a trace of tea remain in the couple's shared glass.
+ cel(g,'M-41 -74L41 -74L26 -2Q3 8 -26 -2Z','#dceddf',2.35)
+ cel(g,'M-30 -23Q-11 -26 30 -23L26 -5Q-1 4 -26 -4Z','#b88657',0)
+ oval(g,0,-23,30,5,'#dda972',1.2)
+ oval(g,0,-74,41,9,'#f6ead1',2.3)
+ oval(g,0,-74,36,6,'#c5d4cf',1.4)
+ g.save();g.rotate(-m.shake*.115)
  for(const s of [1,-1]){
   g.save();g.scale(s,1)
-  cel(g,'M8 -53L60 -125L96 -128',null,9)
-  cel(g,'M8 -53L60 -125L96 -128',null,5.5,s>0?'#df4b5f':'#4597b9')
+  cel(g,'M2 -14L30 -113L57 -118',null,7.4)
+  cel(g,'M2 -14L30 -113L57 -118',null,4.5,s>0?'#df4b5f':'#4597b9')
   g.restore()
  }
- cel(g,'M-42 -79L42 -79L26 0Q3 11 -26 -1Z','#8b4935',2.45)
- cel(g,'M-34 -55Q-11 -61 36 -55L27 -7Q-1 1 -26 -6Z','#5d372e',0)
- oval(g,0,-79,42,10,'#f6ead1',2.3)
- oval(g,0,-80,36,7,'#9a5142',1.35)
- for(const i of [-1,0,1]){
-  oval(g,i*19,-83,9,4.8,'#fff5dd',1.3,i*.28)
+ g.restore()
+ cel(g,'M-19 -27L-4 -32L2 -22L-8 -15L-18 -16Z M3 -18L8 -29L21 -24L18 -13L9 -12Z','#fff5dd',1.4)
+ cel(g,'M-31 -61L-27 -41 M-25 -34L-24 -29M30 -64L29 -56',null,4,'#fffdf6')
+ if(m.ring>0){
+  g.save();g.globalAlpha*=m.ring
+  g.translate(-31,-81);g.rotate(-.26)
+  cel(g,'M-9 -3L-25 -15 M-6 -14L-8 -34 M-14 5L-32 5',null,7,'#fff7d5')
+  cel(g,'M-9 -3L-25 -15 M-6 -14L-8 -34 M-14 5L-32 5',null,3,'#a34831')
+  g.restore()
  }
- cel(g,'M-33 -63L-28 -36M-26 -29L-24 -18M31 -68L30 -58',null,4,'#fff6d3')
+ g.restore()
+}
+function wrist(g,s,x,y,w){
+ g.save();g.translate(x,y);g.scale(s,1);g.scale(w/172,w/172)
+ cel(g,'M-8 -6Q-1 -18 7 -11Q15 -10 16 0Q21 5 15 11Q13 19 5 16Q-12 16 -11 7Q-15 0 -8 -6Z',shinPaint.skin,2,shinPaint.ink)
+ cel(g,'M-9 -4 Q-8 -9 1 -5 M-11 2 Q-7 -2 -1 1 M-11 7Q-7 4 -2 7',null,1.35,shinPaint.ink)
  g.restore()
 }
 function player(g,m){
- const {t,sit,duck,focus,sway}=m
- const h=sit?199:220,foot=sit?412:402
- const x=480+focus*(sit?35:60)
- g.save()
- const pose=m.actor
- pose.shown=abs(focus)<.4?0:Math.sign(focus)
- const caught=m.target===-2
- const hold=m.target===2&&m.facing===2
- const speaking=m.sub?0.3+sin(t*14)*.28:0
- if(sit){
-  cel(g,'M407 268L417 251L544 256L557 268L557 401L400 394Z','#b5d6be')
-  cel(g,'M412 271L546 277',null,4,'#f3f0d6')
- }
- drawKid(g,{x,y:foot+duck*95+sin(t*4)*1.8},pose,h,t,{
-  look:Math.sign(focus),shoes:true,tilt:.12*focus,gesture:sit?(caught?'shy':hold?'point':'thinking'):'',reach:.66+.02*sin(t*4),
-  carry:sit?null:'full',slosh:sway,danger:abs(sway),speaking,
-  mood:caught?'wow':hold?'smile':m.part>.63?'impish':'idle'
- })
+ const {t,lean,lift,focus,flinch}=m
+ const bx=527-20*lean-26*lift, by=370-47*lift+3*flinch+1.55*sin(t*3)
+ const w=158+35*lift,tx=527-14*lean
+ const hx=tx-31*lean+11*flinch-10*lift
+ const hy=265-17*lean-42*lift+2.4*sin(t*3)-12*flinch
+ const angle=.02*sin(t*3)+.043*m.shake
+ const base=hy-4
+ // Chair, sleeves, then bent arms. The two palms are registered to the rim.
+ cel(g,'M429 255Q429 234 446 234L609 232Q628 234 628 257L628 377L429 380Z','#b5d6be',2)
+ cel(g,'M440 248L616 246',null,4,'#f3f0d6')
+ g.save();g.translate(tx,base)
+ cel(g,'M-45 -14Q-70 -11 -74 22L-64 164L72 158L69 17Q64 -11 47 -13Z',shinPaint.red,2,shinPaint.ink)
+ cel(g,'M-21 72L-28 84 M31 61L46 69',null,2,'#9b2127')
  g.restore()
-}
-// +/-1 are the two speakers. -2 = duck below the tabletop. +2 = stop
-// the basin from tipping. A passer-by carries the basin throughout and
-// consequently needs both hands more often than a seated listener.
-const sitOrder=[-1,1,-1,-2,1,-1,2,1,-2,-1,1,-1,-2,2,1,-1,1,-2,-1,1,2]
-const passOrder=[1,-1,2,1,-1,-2,1,2,-1,1,-2,2,-1,1,2,-1,1,-2,1,-1,2]
-const beats=[19,21,18,12,18,22,17,18,12,20,21,19,14,18,18,20,21,13,19,19,17]
-const total=beats.reduce((a,b)=>a+b,0)
-const words=['吓？雞肉撈蛋黃醬？','','','乜都聽唔到！','','','爭啲又漏低個盆！','','','','兩位，介唔介意搭枱呀？','','','我都想食一啖……','','','咦？拖埋手喎！','','','','係喎，仲要趕返屋企！']
-const passWords=['行慢少少先……','','小心個盆！','','','路過咋嘛。','','','','咁豆腐撈蛋黃醬呢？','','','','','豆腐呀，企穩呀！','','','我咩都冇睇過！','','','係喎，仲要趕返屋企！']
-function point(target,sit){
- if(target===-2)return [480,403]
- if(target===2)return sit?[631,292]:[566,336]
- return target===1?[677,177]:target===-1?[283,177]:[480,333]
-}
-function decorate(g,m){
- const {target,t,part,q,sit}=m
- const [x,y]=point(target,sit)
- const [prevX,prevY]=point(m.order[q-1],sit)
- const active=m.facing===target
- const special=abs(target)===2
- const k=smooth(part)
- const a=x+(prevX-x)*(1-k),b=y+(prevY-y)*(1-k)-(prevY===y?79:44)*sin(k*PI)
- // A moving paper heart follows the gaze. It leaves a trail only over
- // the distance travelled. On a wrong turn it stops where it was.
- if(!special){
-  for(let j=1;j<6;j++){
-   const v=max(0,k-j*.035)
-   const xx=x+(prevX-x)*(1-v),yy=y+(prevY-y)*(1-v)-(prevY===y?79:44)*sin(v*PI)
-   oval(g,xx,yy,5.5-j*.72,5.5-j*.72,'#ffefc7',1.6,0,'#b53d59')
-  }
-  heart(g,a,b,16+2*sin(t*11),.16*sin(t*7),'#eb4f81',true)
- }
- const radius=30+3*sin(t*6)
- oval(g,x,y,radius,radius,'#fff7c8ac',2.4,0,'#503630')
- g.beginPath();g.arc(x,y,radius-4,-PI*.5,part*2*PI-PI*.5)
- g.strokeStyle='#e75361';g.lineWidth=6;g.stroke()
- g.save();g.translate(x,y)
- if(special){
-  g.scale(.85,target===2?-.85:.85)
-  cel(g,'M-9 -19L9 -19L9 -3L20 -3L0 20L-20 -3L-9 -3Z','#49c5be',2.3)
- }else{
-  g.scale(target,1)
-  cel(g,'M-15 -9L0 -9L0 -18L20 0L0 18L0 9L-15 9Z','#ed784b',2.2)
- }
- g.restore()
- if(!active&&m.error>.24){
-  g.save();g.translate(x,y);g.rotate(.075*sin(t*30))
-  cel(g,'M-32 -17L-48 -27M20 -30L24 -47M31 -13L46 -19',null,4,'#fffde3')
+ for(const s of [-1,1]){
+  const sx=tx+57*s,sy=base+19
+  const ex=tx+s*(99+6*lift),ey=by-18-5*lift
+  const gx=bx+s*.47*w,gy=by-.09*w+s*w*.47*angle
+  // Round elbow: painterly outline and skin strip share one stroke path.
+  g.beginPath();g.moveTo(sx,sy);g.lineTo(ex,ey);g.lineTo(gx,gy)
+  g.strokeStyle=shinPaint.ink;g.lineWidth=23;g.stroke()
+  g.strokeStyle=shinPaint.skin;g.lineWidth=19;g.stroke()
+  g.save();g.translate(sx,sy);g.scale(s,1)
+  cel(g,'M-20 -25Q10 -31 19 -11L45 39L6 59L-10 29',shinPaint.red,2,shinPaint.ink)
+  cel(g,'M9 49L39 35',null,1.5,'#a52127')
   g.restore()
  }
- if(m.spark>.01){
-  const f=1-m.spark/.64
-  for(let j=0;j<3;j++){
-   g.save();g.globalAlpha=1-f
-   heart(g,prevX+(j-1)*(19+40*f),prevY-40*f-sin(PI*f)*(26+j*9),8-j,.25*(j-1))
-   g.restore()
-  }
- }
+ // Let the eyes lead. Only turn the head cel once the glance has settled.
+ const shy=m.mode==='innocent'
+ const surprised=m.mode==='serve'&&m.age>1.05&&m.age<1.86
+ const mood=surprised?'wow':shy?'sheepish':lift>.36?'smile':lean>.2||m.seen?'impish':'idle'
+ const blink=(t+.3)%3.65<.095||abs(focus)<.5&&m.mode==='listen'&&lean>.35
+ const sign=focus<-.4?-1:1
+ g.save();g.translate(hx,hy)
+ g.rotate(-.14*lean+.21*flinch-.06*lift)
+ g.scale(sign*(.635+.052*lean),.635+.052*lean)
+ g.translate(-171,-222)
+ drawKidHead(g,abs(focus)>.48?2:1,mood,blink,m.mode==='serve'&&m.age<.98?.45+.39*sin(t*17):0,focus*sign)
+ g.restore()
+ cafeTable(g)
+ oval(g,bx+2,390,78+10*lift,9-3*lift,shadow)
+ g.save();g.translate(bx,by);g.rotate(angle)
+ drawBasin(g,0,0,w,{full:true,t,slosh:m.wave,danger:abs(m.wave)})
+ for(const s of [-1,1])wrist(g,s,s*w*.47,-.09*w,w)
+ g.restore()
+}
+function street(g){
+ // The painted table sign doubles as a large, stationary touch target.
+ g.save();g.translate(715,403);g.rotate(.018)
+ oval(g,0,23,70,6,shadow)
+ cel(g,'M-57 -24L51 -23L67 1L52 23L-57 25Q-66 21 -62 -15Z','#fff4cf',2.6)
+ cel(g,'M20 -5L34 -5L34 -13L51 0L34 14L34 5L20 5Z','#c45432',1.6)
+ g.fillStyle='#4a332e';g.font='bold 26px "PingFang HK", "Noto Sans CJK HK", sans-serif';g.textAlign='center';g.textBaseline='middle'
+ g.fillText('離座',-20,1)
+ g.restore()
 }
 function picture(g,m,r){
- const {t,sit,sway}=m
- const zoom=2.7
- const img=r.assets.cafe
- const x=480-zoom*(sit?185:548)-m.focus*9
- g.lineCap='round';g.lineJoin='round'
- g.drawImage(img,x,-151,960*zoom,540*zoom)
- // A soft reflection behind the window separates the three silhouettes.
+ g.save();g.lineCap='round';g.lineJoin='round'
+ g.drawImage(r.assets.cafe,480-2.7*185,-151,2592,1458)
  g.fillStyle='#def8f429';g.fillRect(0,0,960,540)
- if(m.q>=15&&m.q<20){
-  for(let i=0;i<8;i++){
-   const k=(m.t*.4+i*.173)%1
-   const x=472+sin(i*6.98+1)*222+29*sin(k*4+i)
-   g.save();g.globalAlpha=.64*sin(k*PI)
-   heart(g,x,390-k*313,10+(i%3)*4,sin(i+k)*.36,'#f88595')
-   g.restore()
-  }
- }
-
- player(g,m)
  person(g,m,true);person(g,m,false)
- cafeTable(g)
- if(sit){
-  oval(g,618,398,60,9,shadow)
-  g.save();g.translate(618,373);g.rotate(.14*sway)
-  drawBasin(g,0,0,112,{full:true,t,slosh:sway,danger:abs(sway)})
-  g.restore()
- }
+ player(g,m);drink(g,m)
  hand(g,m,true);hand(g,m,false)
- decorate(g,m)
+ street(g)
+ g.restore()
 }
+// Active time only. A peek can be abandoned right up to the double take.
+// Returning to a previously heard table never restarts its dialogue or score.
 export function cafe(r,saved){
- const sit=r.flags.seat==='sit'
- const order=sit?sitOrder:passOrder
- const valid=saved?.sit===sit&&Number.isInteger(saved.q)&&saved.q>=0&&saved.q<order.length
- const q=valid?saved.q:0
- const part=valid&&Number.isFinite(saved.part)?clamp(saved.part):0
- return {
-  t:0,q,part,order,sit,duck:0,sway:0,focus:0,pull:0,error:0,spark:0,actor:new Acting(1),
-  facing:0,locked:0,speech:0,
-  get target(){return this.order[this.q]||0},
+ saved??=r.flags.cafeMemory
+ const valid=saved?.v===15&&saved.sit===true
+ const seen=valid?clamp(saved.seen|0,0,2):0
+ const prior=valid&&(saved.tried===true||seen>0)
+ const m={
+  t:0,age:0,mode:r.flags.seat==='pass'?'exit':'rest',seen,tried:prior,
+  lean:0,lift:0,focus:0,flinch:0,withdraw:0,reach:0,move:0,
+  shake:0,ring:0,wave:0,pressedAt:null,heard:valid&&saved.heard===true,
+  start:-100,warningAt:0,rang:false,music:false,
+  get cupX(){return 393-109*this.move},
+  get target(){return 1}, // street exit, on the right
+  get pull(){return .48+.13*sin(this.t*1.85)-.44*this.withdraw},
   get progress(){
-   if(!this.target)return 1
-   let d=this.part*beats[this.q]
-   for(let i=0;i<this.q;i++)d+=beats[i]
-   return d/total
+   if(this.mode==='exit'||this.seen)return 1
+   return this.mode==='listen'?clamp(this.age/(this.warningAt+.68)):0
   },
+  get label(){return this.mode==='listen'?'縮返':this.tried?'離座':'偷聽'},
   get task(){
-   if(this.target===-2)return '畀人發現喇，快按「匿埋」'
-   if(this.target===2)return this.sit?'水盆就跌，按「扶穩」':'向上推，托穩豆腐盆'
-   if(this.error>.5)return this.target<0?'點左邊男仔，聽清楚':'點右邊女仔，聽清楚'
-   if(this.q<2)return this.target<0?'向左推或點一下男仔':'向右推或點一下女仔'
-   return this.target<0?'轉向左邊，聽男仔講嘢':'望向右邊，聽女仔講嘢'
-  },
-  get label(){return this.target===-2?'匿埋':this.target===2?'扶穩':this.target>0?'望右':'望左'},
-  get sub(){return this.speech>=1.72?'':(this.sit?words:passWords)[this.q]||''},
-  save(){return {sit:this.sit,q:this.q,part:this.part}},
-  tap(x,y){
-   if(this.target===-2&&y>245)this.locked=-2
-   else if(this.target===2&&(y>228||abs(x-480)<130))this.locked=2
-   else this.locked=x<480?-1:1
-  },
-  drag(x,y){this.tap(x,y)},
-  answer(){this.locked=this.target},
-  tick(dt,x=0,y=0){
-   if(!this.target)return true
-   if(!(dt>0))return false
-   this.t+=dt;this.speech+=dt
-   const axial=abs(y)>.31&&abs(y)>abs(x)*.8
-   const request=axial?-2*Math.sign(y):abs(x)>.17?Math.sign(x):0
-   if(request===this.target&&this.locked!==this.target)this.locked=0
-   this.facing=this.locked||request
-   const correct=this.facing===this.target
-   const rate=correct?1:0
-   const drift=abs(this.facing)===1?this.facing:this.facing===2&&this.sit?.99:0
-   this.focus+=(drift-this.focus)*(1-Math.exp(-dt*9))
-   this.duck+=((this.facing===-2?.88:0)-this.duck)*(1-Math.exp(-dt*13))
-   this.pull+=((this.target===-2?.08:.58+.4*sin(PI*this.part))-this.pull)*(1-Math.exp(-dt*6))
-   this.spark=max(0,this.spark-dt)
-   const balance=this.target===2?(correct?.74*(1-this.part):1):.17
-   this.sway+=(balance*sin(this.t*7)-this.sway)*(1-Math.exp(-dt*17))
-   if(this.facing&&!correct){
-    this.error+=dt
-    if(this.error>.27&&this.error-dt<=.27)r.sound('bop')
-   }else this.error=0
-   // Matched input moves the gaze and the heart together. Lost focus
-   // freezes that crossing, but the actors continue to move naturally.
-   this.part+=rate*dt*10/beats[this.q]
-   if(this.part>=1-1e-8){
-    // Only the very first double take gets the comic pause and croak.
-    const noticed=this.q+1===this.order.indexOf(-2)
-    if(this.target===2)r.sound('tea')
-    else if(this.target===-2)r.sound('cloth')
-    else if(this.q===16)r.sound('chuckle')
-    else if(!noticed)r.sound(this.q%3===2?'bubbles':'pop')
-    this.q++;this.part=0;this.speech=0;this.locked=0;this.error=0;this.spark=.64
-    if(noticed)r.cue?.('croak')
+   if(this.mode==='listen'){
+    if(this.rang)return '佢哋望過嚟喇！'
+    return this.pressedAt!=null?'放手扮冇事，按住繼續聽':'再點一下扮冇事'
    }
-   return !this.target
+   if(this.mode==='serve')return '推桿或點「離座」離開'
+   if(this.tried)return '點客人再試，推桿離座'
+   return '點客人或按住偷聽，推桿離座'
+  },
+  get duet(){return info('couple',r.audio?.language)},
+  get elapsed(){return this.t-this.start},
+  get speaker(){
+   const q=this.elapsed/this.duet.duration
+   return q<0||q>.94?0:q<.438?1:-1
+  },
+  get mouth(){
+   return r.audio?.speaker==='couple'?r.audio.mouth:(.48+.4*sin(this.t*18))
+  },
+  get sub(){
+   if(this.elapsed<this.duet.duration){
+    const words=this.duet.text.split('　')
+    return words[this.elapsed/this.duet.duration<.46?0:1]||''
+   }
+   if(this.mode==='serve'&&this.age>.18&&this.age<1.51)return this.seen>1?'又係我呀。':'兩位，邊個叫咗豆腐？'
+   return ''
+  },
+  startle(him){
+   const wait=him?.09:0
+   return this.mode==='serve'&&this.age>wait&&this.age<2.07||
+    this.mode==='innocent'&&this.rang&&this.age>wait&&this.age<.83
+  },
+  shock(him){
+   if(!this.startle(him))return 0
+   const q=this.age-(him?.09:0)
+   return smooth(q/.115)*(1-smooth((q-.23)/.34))
+  },
+  save(){
+   return {v:15,sit:true,heard:this.heard,tried:this.tried,seen:this.seen}
+  },
+  transition(mode){
+   this.mode=mode;this.age=0;this.pressedAt=null
+  },
+  listen(){
+   if(this.mode==='exit'||this.mode==='serve')return
+   if(this.mode==='listen'){
+    this.transition('innocent');this.tried=true
+    return
+   }
+   this.transition('listen');this.rang=false
+   if(!this.heard){
+    this.heard=true;this.start=this.t
+    r.cue?.('couple')
+   }
+   this.warningAt=max(this.seen?.74:1.28,this.duet.duration-this.elapsed)
+  },
+  tap(x,y){
+   if(x>=635&&x<=797&&y>=353&&y<=452)this.transition('exit')
+   else this.listen()
+  },
+  answer(){
+   if(this.tried&&this.mode!=='listen'){this.transition('exit');return}
+   this.listen()
+   if(this.mode==='listen')this.pressedAt=this.t
+  },
+  release(cancelled=false){
+   if(this.mode!=='listen')return
+   if(cancelled){this.rang=false;this.transition('rest');return}
+   if(this.pressedAt==null)return
+   const duration=this.t-this.pressedAt
+   this.pressedAt=null
+   if(duration>=.24)this.listen()
+  },
+  tick(dt,x=0,y=0){
+   if(Math.hypot(x,y)>.32)this.transition('exit')
+   if(this.mode==='exit'){
+    // The street can lead back to this same table. Save the settled
+    // state, never the pressed finger or a half-completed arm movement.
+    if(r.flags.seat!=='pass')r.flags.cafeMemory=this.save()
+    return true
+   }
+   if(!(dt>0))return false
+   this.t+=dt;this.age+=dt
+   const listen=this.mode==='listen'
+   if(listen&&!this.rang&&this.age>=this.warningAt){
+    this.rang=true;r.sound?.('tea')
+   }
+   if(listen&&this.age>=this.warningAt+.68){
+    this.cupStart=this.move;this.transition('serve')
+    this.tried=true;this.seen=min(2,this.seen+1)
+    if(this.seen===1)r.cue?.('croak')
+   }
+   const giving=this.mode==='serve',shy=this.mode==='innocent'
+   const t=this.age,wait=this.seen>1?.18:.65
+   const slide=giving?smooth((t-wait)/.4):0
+   const give=giving?smooth((t-.09)/.37)*(1-smooth((t-1.53)/.33)):0
+   if(giving&&slide>0&&this.seen===1)this.music=true
+   const ease=(k,v,speed=13)=>{this[k]+=(v-this[k])*(1-Math.exp(-dt*speed))}
+   ease('lean',this.mode==='listen'?1:0,shy?21:8)
+   ease('flinch',shy&&t<.74?1:0,18)
+   ease('lift',give,24)
+   ease('focus',shy?-1:giving?t<1.23?1:-1:this.speaker||(!this.tried&&this.t%5<2.5?1:-1),13)
+   ease('withdraw',giving&&t>.22?1:0,12)
+   ease('reach',giving&&t>wait-.18&&t<wait+.75?1:0,23)
+   // A second offer makes him snatch the glass a little farther,
+   // rather than resetting it under the same elbow.
+   const resting=this.seen>1?1.46:this.seen?1:0
+   ease('move',giving?this.cupStart+(resting-this.cupStart)*slide:resting,20)
+   this.ring=this.rang&&this.mode==='listen'?clamp(1-(t-this.warningAt)/.68):0
+   this.shake=this.ring*sin(35*t)-sin(PI*slide)
+   this.wave=.1*sin(this.t*4)-this.shake*.24-.31*sin(PI*give)
+   if(shy&&t>=1.18||giving&&t>=2.42)this.transition('rest')
+   return false
   },
   render(g){picture(g,this,r)}
  }
+ if(seen)m.move=seen>1?1.46:1
+ return m
 }

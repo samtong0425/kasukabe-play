@@ -208,9 +208,19 @@ function drawLayer(g,cel){
  if(floor)g.drawImage(floor,u*scale,2*scale,w*scale,h*scale,x,y,w,h)
  else {g.save();paint(g);g.restore()}
 }
-export function drawRug(g,t=0,toys=false,{withoutSnack=false}={}){
- drawLayer(g,toys?layers.blocks:layers.cushion)
- if(!toys&&!withoutSnack)drawLayer(g,layers.snack)
+export function drawRug(g,t=0,toys=false,{withoutSnack=false,tucked=false,lift=0,reveal=0}={}){
+ if(toys){drawLayer(g,layers.blocks);return}
+ if(tucked){
+  // The front edge catches on the packet and casts a moving shadow over it.
+  const {oval}=brush(g)
+  oval(161,479,44,6,'#6b3a2c52')
+  if(reveal>0)placeProp(g,'snack',160+5*reveal,464+11*reveal,1.08)
+ }
+ if(lift>0){
+  g.save();g.translate(97,443);g.transform(1,-.087*lift,0,1-.15*lift,0,0)
+  g.translate(-97,-443);drawLayer(g,layers.cushion);g.restore()
+ }else drawLayer(g,layers.cushion)
+ if(!withoutSnack)drawLayer(g,layers.snack)
 }
 export function drawTable(g,t=0,{extras=false,tvOn=false,withoutPaper=false,withoutTea=false,withoutOrange=false,withoutRemote=false}={}){
  props??=makeProps()
@@ -235,7 +245,7 @@ export function drawTable(g,t=0,{extras=false,tvOn=false,withoutPaper=false,with
 // Register the props in the other camera setups using the same inked cels.
 // The base of the can, rather than its centre, sits on the table plane.
 export function placeProp(g,name,x,y,k,skew=0,rise=1){
- const offsets={tea:[491,380],paper:[518,389],bowl:[411,372],orange:[411,372],remote:[332,401]}
+ const offsets={snack:[155,461],tea:[491,380],paper:[518,389],bowl:[411,372],orange:[411,372],remote:[332,401]}
  g.save()
  g.transform(k,0,skew,k*rise,x,y)
  const [cx,cy]=offsets[name]

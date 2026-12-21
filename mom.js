@@ -1,5 +1,6 @@
 // 246-C, folding laundry in the living room. The V-neck and plain skirt
 // stay registered to her torso and hips during the side step.
+import {placeProp} from './table.js'
 import {misaePaint as cel} from './cels.js'
 const {ink:INK,skin,hair,blouse,skirt,mouth,detail:brown,black:pupil}=cel
 const paths=new Map(),limit=(n,a,b)=>Math.max(a,Math.min(n,b));
@@ -125,7 +126,7 @@ function cloth(g,cx,cy,lift,angle){
   g.restore();
 }
 
-function arms(g,cy,cx,tip,crease,point,dir,bob){
+function arms(g,cy,cx,tip,crease,point,dir,bob,packet){
   const p=point;
   g.save()
   if(p>0&&dir>0){g.translate(490,0);g.scale(-1,1);cx=490-cx;tip=-tip}
@@ -150,7 +151,12 @@ function arms(g,cy,cx,tip,crease,point,dir,bob){
   pen(g,`M202 294 L201 315 M193 327 L${183-6*p} ${303+9*p}`,2,brown);
   g.save();g.translate(xb,yb);g.rotate(tip*(1-p)-.83*p);g.scale(1-.38*p,1+.2*p);cloth(g,-52,0,crease,0);g.restore();
   g.save();g.translate(wristX,wristY);
-  if(p>.42){
+  if(packet){
+    g.rotate(-.12)
+    placeProp(g,'snack',-25,-6,2.65,0,1.36)
+    paint(g,'M10 8 Q3 18 -10 16 Q-19 23 -22 13 Q-31 11 -26 4 Q-32 -3 -21 -4 L-8 -4 L-19 -10 Q-24 -16 -16 -19 L2 -12 L9 -6',skin,3.05)
+    pen(g,'M-27 4L-14 5 M-22 12L-13 11',1.9,brown)
+  }else if(p>.42){
     g.rotate(mix(-.32,-.17-bob*.012,p))
     // Uncurl the first finger gradually. The knuckles stay on the wrist.
     g.scale(.49+.51*timeBlend(p-.42,.41),1)
@@ -246,7 +252,7 @@ function sample(t,keys){
  return keys[keys.length-1][1]
 }
 const fold=[[0,0],[.63,0],[1,1],[1.25,1],[1.84,.44],[2.3,.38],[2.7,0],[5.2,0]];
-export function drawMom(g,x,y,height,t,{look=-1,speaking=0,emotion='idle',dx=0}={}){
+export function drawMom(g,x,y,height,t,{look=-1,speaking=0,emotion='idle',dx=0,packet=false,offering=false,glance,foldClock}={}){
  if(!actions[emotion])emotion='idle';
  const sign=look<0?-1:1;
  if(actor.t<0||t<actor.t||t-actor.t>.6){
@@ -268,7 +274,7 @@ export function drawMom(g,x,y,height,t,{look=-1,speaking=0,emotion='idle',dx=0}=
  actor.t=t;
  const feet=stance(t,x,height),step=feet?.step||0,sway=feet?.sway||0;
  const breath=sample((current+.3)%3.2,[[0,0],[.6,0],[1.6,1],[1.95,1],[2.9,0],[3.2,0]]);
- const foldT=sample((current+.22)%5.2,fold)*mix(ext==='idle'?1:0,emotion==='idle'?1:0,timeBlend(age,.3));
+ const foldT=sample(((foldClock??current)+.22)%5.2,fold)*mix(ext==='idle'?1:0,emotion==='idle'?1:0,timeBlend(age,.3));
  const cue=emotion==='surprised'&&age>=.24?'scold':emotion==='happy'&&age>1.05?'idle':emotion;
  const blink=[.73,3.2,7.53,7.91,12.21,17.41,19.48].some(t0=>t%20>=t0&&t%20<t0+.12);
  g.save();g.translate(x,y);g.scale(height/765,height/765);g.translate(-228,-855);
@@ -280,6 +286,7 @@ export function drawMom(g,x,y,height,t,{look=-1,speaking=0,emotion='idle',dx=0}=
  let point=emotion==='surprised'?timeBlend(age-.075,.37):ext==='surprised'?(actor.wasPointing??1)*(1-timeBlend(age,.32)):0;
  if(turn<.18)point=Math.min(point,actor.pointFrom*(1-timeBlend(turn,.17)));
  else {actor.arm=sign;point*=timeBlend(turn-.18,.23)}
+ if(offering){point=offering;actor.arm=-1}
  actor.point=point;
  const deadpan=emotion==='dry'?sample(age,[[0,0],[.33,1],[.67,0],[1.34,0],[1.56,.5],[2.34,.15],[2.57,1.1],[2.98,.82]]):0
  const lean=mix(actor.prev,actor.face,timeBlend(turn,.25));
@@ -288,7 +295,7 @@ export function drawMom(g,x,y,height,t,{look=-1,speaking=0,emotion='idle',dx=0}=
  g.translate(234,435);g.rotate((p[0]+.007*breath)*lean+point*(.165+finger*.001)*actor.arm);g.translate(-234,-435);
  torso(g);
  const beat=emotion==='call'?sample(age,[[0,0],[.084,-4],[.21,7],[.67,0],[.86,4],[1.18,0]]):0;
- arms(g,343+p[1]-breath*3-24*foldT+beat+step*3,228+lean*(6+foldT*9),.056*lean-foldT*.23,18+foldT*19+step*5,point,actor.arm,finger);
- head(g,dir,current,(1-nod)*(p[3]-.065*deadpan+foldT*.075+point*(.21+finger*.002)+beat*.004),cue,blink,speaking,-breath*2.1+beat+step*1.8+deadpan*4+nod*7,emotion==='dry'?5:foldT>.25?-3:turn<.09?-5:0,mid);
+ arms(g,343+p[1]-breath*3-24*foldT+beat+step*3,228+lean*(6+foldT*9),.056*lean-foldT*.23,18+foldT*19+step*5,point,actor.arm,finger,packet);
+ head(g,dir,current,(1-nod)*(p[3]-.065*deadpan+foldT*.075+point*(.21+finger*.002)+beat*.004),cue,blink,speaking,-breath*2.1+beat+step*1.8+deadpan*4+nod*7,glance??(emotion==='dry'?5:foldT>.25?-3:turn<.09?-5:0),mid);
  g.restore();g.restore()
 }

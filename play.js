@@ -4,6 +4,7 @@ import {interiors,roomZone} from './hall.js'
 import {Acting,drawKid} from './shin.js'
 import {drawMom,loadMom,momPosition} from './mom.js'
 import {drawTable,drawRug} from './table.js'
+import {Cookie} from './cookie15.js'
 import {Floor} from './floor.js'
 
 export const lines={
@@ -53,6 +54,7 @@ const extras=[
  ['remote','遙控器',332,401,32,23,273,423,'tv']
 ]
 const objects=props.concat(extras)
+const storyProps=objects.filter(o=>o[0]!=='snack')
 const outOfHall=['return','返客廳',328,373,0,0,310,378,'cloth']
 const outOfDining=['return','返客廳',185,430,0,0,189,438,'cloth']
 const quips={dining:['好香呀！係咪開飯喇？','得白飯？我去買豆腐先。'],clock:['仲有幾多分鐘先開飯呀？','個鐘係咪行得特別慢㗎？'],tea:['咦，呢罐係茶葉嚟㗎！','仲以為收埋咗朱古力餅添。'],tv:['咦？今日播緊兔仔台。','靜雞雞熄咗佢先。'],garden:['小白！一陣陪我落街呀！','外面好曬呀……'],books:['頭先睇到邊一頁呢？','睇多一頁就出門口！'],letter:['咦？有封信畀爸爸喎。','銀行又寄信嚟喇！'],vase:['今日到邊個淋花呀？','唔好話畀媽媽知我掂過呀。'],block:['睇吓我間豪宅！','客廳要再大少少。'],orange:['呢個留畀小葵。','唔好碌走呀！'],news:['嘿嘿……原來呢度都有漫畫。','爸爸話睇報紙唔可以催㗎。'],snack:['最後一啖，食完就去。','真係最後一啖喇！'],fish:['一條、兩條……咦，兩條都唔理我！','兩條魚都唔使去買豆腐。'],door:['行過走廊就出到去喇！','我出門……鞋呢？'],mom:['買豆腐呀，記住喇。','我知啦，豆腐呀嘛。']}
@@ -75,6 +77,7 @@ export class Room {
   this.reset(true)
  }
  reset(title=false){
+  this.cookie?.reset()
   this.title=title
   this.t=0;this.cue=-1;this.p=new Floor(244,409);this.a=new Acting(1)
   this.startedMoving=false;this.selected=null;this.until=0;this.reaction='';this.phrase='';this.tv=1;this.marker=null;this.clicks={};this.gaze=1;this.lastStep=0;this.still=0
@@ -85,7 +88,14 @@ export class Room {
  }
  get h(){return 103+(this.p.y-310)*.39}
  get interactive(){return this.free||this.startedMoving}
- get items(){return this.interactive?objects:props}
+ get items(){return this.interactive?(this.chapter?storyProps:objects):props}
+ initCookie(save){this.cookie=new Cookie(this,save)}
+ get cookieTarget(){return this.cookie?.target}
+ get cookieAction(){return this.cookie?.action}
+ get cookieBite(){return this.cookie?.bite}
+ get cookieHint(){return this.cookie?.hint}
+ touchCookie(bite=false){this.cookie?.touch(bite)}
+ endCookie(id){this.cookie?.end(id)}
  get who(){
   const d=this.t-stamp[this.cue]
   if(this.cue<0||d<0||d>=lengths[this.audio.language][this.cue])return null
@@ -221,6 +231,7 @@ export class Room {
    }
   }
   const walk=this.p.tick(dt,x,y,this.startedMoving?365:this.pace)
+  this.cookie?.tick(dt,walk>0||!!this.p.goal)
   const zone=roomZone(this.p)
   const nearHall=this.p.x>=313&&this.p.x<=466&&this.p.y<=376
   const nearDining=this.p.x<172&&this.p.y<420
@@ -247,6 +258,7 @@ export class Room {
   else if(!this.startedMoving&&t>18.85)face=1
   else if(!this.startedMoving&&t<2.05)face=1
   else if(this.still>2.4&&t>20)face=watch
+  face=this.cookie?.facing||face
   if(this.a.update(dt,this.p,walk,this.h,face)&&t-this.lastStep>.088){
    if(!this.catchingUp)this.audio.fx(zone?'step':'sock');this.lastStep=t
   }
@@ -380,9 +392,9 @@ export class Room {
   const pink=smooth(this.pink)
   interiors(g,this.bg,smooth(this.fold),pink,t)
   garden(g,t)
-  const pose=this.pose()
+  const options=this.pose(),pose=this.cookie?.pose(options)||options
   const reveal=(fn)=>{if(this.reveal){g.save();g.globalAlpha*=smooth(this.reveal);fn();g.restore()}}
-  reveal(()=>drawRug(g,t,false,{withoutSnack:this.chapter?.flags.snack||pose.gesture==='bite'}))
+  reveal(()=>drawRug(g,t,false,this.cookie?.rug||{withoutSnack:pose.gesture==='bite'}))
   if(this.marker&&t-this.marker.at<.66){
    const age=(t-this.marker.at)/.66
    g.save();g.globalAlpha=1-age;g.strokeStyle='white';g.lineWidth=2.4;g.beginPath()
@@ -393,7 +405,7 @@ export class Room {
   const kid=()=>{shadow(g,p.x-1,p.y-1,this.h*.31,this.h*.066,.21);drawKid(g,p,this.a,this.h,t,pose)}
   const mother=()=>{
    shadow(g,this.mx,this.my-2,49,10,.19)
-   drawMom(g,this.mx,this.my,ht,t,{look:this.maface,emotion,dx:this.dx,speaking:this.mouth('mom')})
+   drawMom(g,this.mx,this.my,ht,t,{look:this.maface,emotion,dx:this.dx,speaking:this.mouth('mom'),...this.cookie?.mother})
   }
   const drawDesk=()=>drawTable(g,t,{extras:this.chapter?.chapter===8?0:smooth(this.reveal),withoutTea:this.chapter?.chapter===8,tvOn:!!this.tv,withoutPaper:pose.gesture==='paper',withoutOrange:pose.gesture==='orange'})
   const crt=()=>{
@@ -411,6 +423,7 @@ export class Room {
   this.layerHook?.(g,roles,desktop)
   roles.sort((a,b)=>a[0]-b[0])
   for(const [,draw] of roles)draw()
+  this.cookie?.airborne(g)
   g.restore()
  }
 }

@@ -23,115 +23,148 @@ export function sprintCel(g,atlas,x,y,h,phase,face=1){
  g.drawImage(atlas,i%3*640,Math.floor(i/3)*480,640,480,-anchors[i],-231,320,240)
  g.restore()
 }
-const stages=['屋企門口','住宅街','屋邨前面']
-const laneY=[352,417,487],mid=239
-const beats=[
- [0,2,1,0,2,0,1,2],
- [2,1,0,1,2,1,0,2,1],
- [1,0,2,1,2,0,1,0,2]
-]
-const talk=['踩咁快，趕住去邊呀？','明明聽到喇叭，點解唔見咗佢？','喂！我個盆準備好喇！']
-const pace=284
+
+// The alley cuts straight across. On the main road there is one corner.
+// Steering, tapping the road and asking to follow the bike share one path.
+const laneY=[352,417,487],mid=239,pace=284
+const forkLength=580
 export function chase(r,saved){
  const small=r.flags.road==='alley'
- const end=7040,stageLength=end+950
- let part=Number.isInteger(saved?.part)?clamp(saved.part,0,3):0
- let dist=Number.isFinite(saved?.dist)&&part<3?clamp(saved.dist,0,end):0
- let y=417,go=false,aim=null,hit=0,phase=0,turn=0,chosen=0
- let t=0,foot=0,note='',until=-1,honk=0,guide=0,waiting=0,seq=dist>4570?3:dist>2250?1:dist>100?0:-1,blocked=false
+ const lengths=small?[1930]:[2040,1810]
+ const obstacles=small?[[[970,0]]]:[[[690,2],[1530,0]],[[705,1],[1410,2]]]
+ const total=lengths.reduce((a,b)=>a+b)+forkLength*(lengths.length-1)
+ const last=lengths.length-1
+ // V14 saves carry the old 3 x 7040 road checkpoints. Convert by fraction.
+ const fresh=saved?.version===15
+ const oldPart=Number.isInteger(saved?.part)?clamp(saved.part,0,3):0
+ const oldDist=Number.isFinite(saved?.dist)?max(0,saved.dist):0
+ const oldProgress=clamp((oldPart+oldDist/7040)/3,0,1)
+ let part=fresh?min(last,oldPart):min(last,Math.floor(oldProgress*lengths.length))
+ let dist=fresh?min(lengths[part],oldDist):lengths[part]*(oldProgress*lengths.length-part)
+ let turn=part<last&&dist>=lengths[part]?1:0
+ let y=fresh&&Number.isFinite(saved?.y)?clamp(saved.y,352,487):417
+ let go=false,follow=false,aim=null,hit=0,phase=0,chosen=0,confirm=0
+ let t=0,foot=0,note='',until=-1,honk=0,guide=0,waiting=0,blocked=false
  const a=new Acting(1)
  const stride={x:mid,y,vx:0,vy:0,speed:0,drive:0}
- const beam=i=>740+i*(end-1110)/(beats[part].length-1)
- const gap=i=>laneY[small?2-beats[part][i]:beats[part][i]]
- const near=()=>part>=3?-1:beats[part].findIndex((_,i)=>beam(i)>dist-30)
- const expected=()=>part===0?(small?-1:1):part===1?(small?1:-1):1
- function info(msg,life=2.1){note=msg;until=t+life}
+ const beam=i=>obstacles[part][i][0]
+ const gap=i=>laneY[obstacles[part][i][1]]
+ const near=()=>obstacles[part].findIndex(([x])=>x>dist-30)
+ const expected=()=>1
+ const cyclist=()=>small?min(1100,1240-dist*.42):644+58*sin(dist*.0028)+(part?0:136*max(0,1-dist/870))
+ function info(msg,life=1.78){note=msg;until=t+life}
  function select(direction){
   if(turn<1)return
   if(direction!==expected()){
-   guide=2;info('吓？把聲喺另一邊嚟㗎！',1.65);r.sound('wooden')
+   guide=2.2;info('咦？小白望住另一邊喎。');chosen=0;confirm=0
   }else{
-   r.cue('wheel');part++;turn=dist=hit=waiting=0;go=false;chosen=0;y=417;seq=-1
+   r.cue('wheel');part++;turn=dist=hit=waiting=0;go=true;chosen=0;y=417
    aim=null;honk=0;guide=0;until=-1;blocked=false
   }
  }
  function touch(x,py){
-  if(part>=3||!Number.isFinite(x+py))return
-  if(turn>=1){select(x<480?-1:1);return}
-  if(turn>0){go=true;return}
-  if(x<mid-50&&py<320){go=false;aim=null;return}
-  go=true;aim=py<270?null:clamp(py,352,487)
+  if(!Number.isFinite(x+py))return
+  if(turn>=1){select(x<448?-1:1);return}
+  if(turn>0)return
+  if(x<mid-50){go=follow=false;aim=null;return}
+  go=true
+  follow=py<343&&abs(x-cyclist())<154
+  aim=follow?null:clamp(py,352,487)
  }
  const m={
   get task(){
-   if(part>=3)return '追上了，快叫住小販'
-   if(turn>=1)return '單車剛剛轉彎，點它走的方向'
-   if(turn>0)return '向前追，留意單車向哪邊轉'
-   if(blocked)return '上下移動，對準空位再跑'
-   return !go?stages[part]+'，推右起跑或點空位':part===0?'上下移動，穿過空位':part===1?'避開街坊和小狗，追上單車':'跟着車尾，穿過最後一條街'
+   if(turn>=1)return chosen?'鬆手轉彎，或點路口':'剛才單車往哪邊走？點路口'
+   if(turn>0)return '留意單車轉彎的方向'
+   if(blocked)return '上下移動，或按「讓路」穿過空位'
+   if(!go)return small?'穿過後巷，向右推或按「帶路」':'向右推起跑，或點單車跟着走'
+   if(follow)return '跟着單車，向左推可停步'
+   if(part)return '快追上了，穿過前面的空位'
+   return small?'沿着晾黃衫的後巷抄近路':'上下移動或點路上的空位'
   },
-  get label(){return turn>=1?(chosen<0?'向左':chosen>0?'向右':'聽聲'):!go?'起跑':blocked?'讓路':'收步'},
+  get label(){return turn>=1?(chosen<0?'向左':chosen>0?'向右':'聽聲'):turn>0?'望清楚':blocked?'讓路':follow?'收步':!go&&small?'帶路':'追車'},
   get sub(){return until>t?note:''},
-  get progress(){return part>=3?1:min(.9999,(part+(dist+turn*950)/stageLength)/3)},
+  get progress(){return min(1,((part?lengths[0]+forkLength:0)+dist+turn*forkLength)/total)},
   get target(){const i=near();return turn>=1?expected():i<0?417:gap(i)},
   get leg(){return part},
-  get running(){return go&&!blocked&&!turn&&part<3},
+  get h(){return turn?167-66*turn:117+(y-352)*.185},
+  get screenX(){return turn?447:mid},get screenY(){return turn?513-turn*137:y},
+  get running(){return go&&!blocked&&!turn},
   get fork(){return turn>=1},get stopped(){return !go},get y(){return y},
-  save(){return {part,dist:max(0,Math.floor((dist+150)/1400)*1400-150)}},
+  save(){return {version:15,part,dist,y}},
   tap:touch,drag(x,y){if(!turn)touch(x,y)},
   answer(){
-   if(turn>=1){if(chosen)select(chosen);else{guide=3;r.cue('bell',0,expected()*.64)}return}
-   if(blocked){const i=near();if(i>=0)aim=gap(i);go=true}
-   else {go=!go;if(!go)aim=null}
+   if(turn>=1){
+    if(chosen)select(chosen)
+    else{guide=3;chosen=expected();r.cue('bell',0,chosen*.64)}
+    return
+   }
+   if(turn>0){guide=2;return}
+   follow=go=blocked||!follow;aim=null
   },
   tick(dt,x=0,v=0){
-   if(part>2)return true
    if(!(dt>0))return false
    t+=dt;hit=max(0,hit-dt);guide-=dt
    if(turn>=1){
-    if(abs(x)<.35)chosen=0
-    else if(Math.sign(x)!==chosen){chosen=Math.sign(x);select(chosen)}
-    return part===3
-   }
-   if(x>.14)go=true
-   if(x<-.4&&!turn){go=false;aim=null}
-   if(turn>0){
-    if(go||v<-.2)turn=min(1,turn+dt*pace/950)
-    if(turn===1){chosen=x>.35?1:0;guide=1.8;r.cue('bell');go=true}
+    // Carry an existing direction into the preview. Release accepts, an
+    // opposite input changes the preview. No need to re-flick at a fork.
+    const dir=abs(x)>.35?Math.sign(x):0
+    if(dir){
+     if(chosen!==dir){confirm=0;chosen=dir}
+     confirm+=dt
+     if(confirm>.52)select(dir)
+    }else if(chosen)select(chosen)
+    else if(follow){confirm+=dt;if(confirm>.68)select(expected())}
     return false
    }
-   const priorY=y
-   if(abs(v)>.12){aim=null;y+=dt*270*v}
+   if(turn>0){
+    turn=min(1,turn+dt*pace/forkLength)
+    if(turn===1){
+     chosen=abs(x)>.35?Math.sign(x):0;guide=1.6;confirm=0
+     r.cue('bell',0,.58)
+    }
+    return false
+   }
+   if(x>.14)go=true
+   if(x<-.4){go=follow=false;aim=null}
+   const priorY=y,i=near()
+   if(abs(v)>.12){follow=false;aim=null;y+=dt*270*v}
+   else if(follow&&i>=0)y+=clamp(gap(i)-y,-229*dt,229*dt)
    else if(aim!==null)y+=clamp(aim-y,-255*dt,255*dt)
    y=clamp(y,352,487)
-   const i=near()
-   blocked=false
-   if(i>=0&&dist>=beam(i)-69&&dist<beam(i)+29&&abs(gap(i)-y)>33){
-    blocked=true
+   blocked=i>=0&&dist>=beam(i)-69&&dist<beam(i)+29&&abs(gap(i)-y)>33
+   if(blocked){
     if(hit<=0&&go){r.cue('skid');hit=1.6}
     waiting+=dt
-    if(waiting>2.8)guide=1
+    if(waiting>1.1)guide=1
+    // A straight run can be helped through a missed gap, without teleporting.
+    if(go&&waiting>.8&&r.flags.support!==false&&abs(v)<.12)aim=gap(i)
    }else waiting=0
    if(!go||blocked){
     stride.vy=(y-priorY)/dt;stride.drive=stride.speed=abs(stride.vy)/.55;stride.y=y
     a.update(dt,stride,abs(y-priorY)/.55,117+(y-352)*.185,1)
     return false
    }
-   const d=dt*pace
-   dist+=d;phase+=d/217
+   const d=dt*pace,prev=dist
+   dist=min(lengths[part],dist+d);phase+=d/217
    const h=Math.floor(phase*2)
    if(h!==foot){foot=h;r.sound(h%2?'runL':'runR')}
-   if(dist>100&&seq<0){seq=0;info(talk[part]);r.cue('wheel')}
-   if(dist>2250&&seq===0){seq++;r.cue('horn',0,.32);honk=t+2.3}
-   if(dist>4570&&seq===1){seq++;r.cue('bird');info(['有冇慢車道㗎？','借借！我買完豆腐先同你玩。','媽媽，今晚有豆腐食喇！'][part])}
-   if(dist>end){dist=end;turn=.001;chosen=0;r.cue('horn',0,expected()*.64)}
+   if(prev<32&&dist>=32){
+    if(small){info('嗰件黃衫……同我條褲一樣色！',2.3);r.cue('horn',0,.62);honk=t+2.28}
+    else if(!part){info('紅色信箱！返嚟就靠你喇。',2.2);r.cue('wheel')}
+   }
+   if(!small&&!part&&prev<1470&&dist>=1470){r.cue('horn',0,.52);honk=t+2.28}
+   if(small&&prev<995&&dist>=995)info('嘿！我行後巷仲快過你呀！')
+   if(dist>=lengths[part]){
+    if(part===last)return true
+    turn=.001;chosen=0
+   }
    return false
   },
   render(g){
    const am=r.assets
-   if(turn>0||part>=3){
+   if(turn>0){
     g.drawImage(am.turn12,0,-121,960,720)
-    const e=part>=3?1:turn
+    const e=turn
     const xx=450+expected()*clamp((turn-.41)*1.95,0,1)*154
     if(e<1){
      // The cyclist disappears behind the two nearer walls, never on them.
@@ -147,8 +180,8 @@ export function chase(r,saved){
     drawKid(g,{x:447,y:yy},b,h,t,{carry:'empty',shoes:true})
     if(turn>=1){
      for(const s of [-1,1]){
-      const hot=expected()===s&&(guide>0||t%3.4<.85)
-      arrow(g,459+s*(154+(hot?9*sin(t*10):0)),302,s<0?PI:0,hot?1.55:.93)
+      const hot=chosen===s||(!chosen&&expected()===s&&(guide>0||t%3.4<.85))
+      arrow(g,447+s*(154+(hot?9*sin(t*10):0)),302,s<0?PI:0,hot?1.55:.93,hot?'#ffce50':'#ffffde')
      }
      if(guide>0)neighbour(g,'dog',452+expected()*119,365,53,t,{walk:true,face:expected()})
     }
@@ -156,10 +189,10 @@ export function chase(r,saved){
    }
    // The original pan is reconstructed from matching strips of frames 43–50s.
    const sheet=am.street12,side=am[small?'alley':'lane']
-   const panels=part===0?[sheet,side,sheet,am.gate]:part===1?[side,sheet,am.estate,sheet]:[am.estate,side,sheet,am.estate]
+   const panels=part?[am.estate,sheet,side]:small?[am.gate,side,sheet]:[side,sheet,am.gate]
    const sizes=panels.map(img=>img===sheet?img.width*.661:960),span=sizes.reduce((a,b)=>a+b,0)
    g.fillStyle='#c3cde8';g.fillRect(0,0,960,540)
-   let left=-(dist%span)
+   let left=-((dist+(small?510:0))%span)
    for(let j=0;left<960;j++){
     const p=j%panels.length,img=panels[p],w=sizes[p],zoom=img===sheet
     if(left+w>0){
@@ -171,6 +204,12 @@ export function chase(r,saved){
      if(zoom){
       g.drawImage(img,0,-54,w+1,720*.661)
       g.drawImage(img,0,647,img.width,72,0,370,w+1,171)
+     }else if(small&&img===side){
+      // Leave the washing clear of the mobile controls at the top.
+      g.fillStyle='#bfd3ca';g.fillRect(0,0,w+1,82)
+      g.fillStyle='#728f8a';g.fillRect(0,63,w+1,12)
+      g.fillStyle='#39484b';g.fillRect(0,72,w+1,5)
+      g.drawImage(img,0,76,w+1,485)
      }else g.drawImage(img,0,0,w+1,572)
      g.restore()
      for(const xb of [left,left+w]){
@@ -185,13 +224,18 @@ export function chase(r,saved){
    for(let i=-(dist%290);i<960;i+=290)g.fillRect(i,527,132,6)
    const roles=[]
    function add(y,fn){roles.push([y,fn])}
-   const vx=658+58*sin(dist*.0028)+94*(part===1?sin(dist*.0021):0)
+   const vx=cyclist()
    add(329,()=>{
     ellipse(g,vx,329,111,16)
     neighbour(g,'vendor',vx,329,220,t,{walk:go&&!blocked,horn:honk>t})
-    if(honk>t)arrow(g,vx+84,151,-.3,.74)
+    if(honk>t){
+     g.save();g.translate(min(916,vx+61),151);g.strokeStyle='#6a4727';g.lineWidth=5
+     g.beginPath()
+     for(let j=-1;j<2;j++){g.moveTo(15,j*9);g.lineTo(29+sin(t*15)*4,j*19)}
+     g.stroke();g.lineWidth=2.8;g.strokeStyle='#fff3ad';g.stroke();g.restore()
+    }
    })
-   for(let i=0;i<beats[part].length;i++){
+   for(let i=0;i<obstacles[part].length;i++){
     const x=mid+beam(i)-dist
     if(x< -100||x>1040)continue
     const hole=gap(i),pair=laneY.filter(d=>d!==hole)

@@ -13,10 +13,11 @@ const streetNames={entry:'玄關',gate:'野原家門前',lane:'住宅街',alley:
 const prompts={fork:'從哪裏追？',greet:'風間好像不想被認出來⋯⋯',seat:'坐一會才走？',crossing:'木板在震，怎樣走？',race:'哪一條路回家？',finish:'小葵，等一等！'}
 
 class Interior extends Room {
- get shot(){return this.chapter?.step==='opening'?super.shot:''}
+ get shot(){return ['opening','free'].includes(this.chapter?.step)?super.shot:''}
  pose(){
   const options=super.pose(),ch=this.chapter
   if(!ch)return options
+  if(ch.step==='free')return options
   if(ch.step==='opening')return this.t<4.73?{...options,carry:'comic'}:options
   return ch.carry||ch.chapter===8?{...options,...ch.pose()}:options
  }
@@ -40,6 +41,8 @@ export class Episode {
   this.camera={k:1};this.water=new Water()
   this.flags={support:true,paid:false,spills:0,steps:0,chat:0,scenes:[],...save?.flags}
   if(!Array.isArray(this.flags.scenes))this.flags.scenes=[]
+  this.room.initCookie?.(save)
+  this.branch=this.flags.ending||''
   this.storage=true;this.elapsed=save?.time||0;this.album=readLocal(albumKey)||{}
   this.pulse=0;this.lastStep=-1;this.voice=null;this.bubble=''
   this.recover=0;this.axisHeld=false;this.heldChoice=false;this.selection=0
@@ -51,33 +54,43 @@ export class Episode {
  get name(){return labels[this.chapter-1]}
  get plate(){return streetNames[this.place]}
  get task(){
+  if(this.room.cookieHint)return this.room.cookieHint
+  if(this.step==='comic'&&this.flags.cookie?.at!=='mat')return '點媽媽接差事，或點積木玩小車'
   if(this.step==='turn')return this.flags.road==='alley'?'找出晾着黃衫的露台':'找出大門旁的紅色信箱'
   return prompts[this.choice]||beats[this.step][2]}
  get speech(){return this.voice&&this.t<this.voice.end?this.voice:null}
  get text(){
   if(this.step==='opening')return this.room.text
+  if(this.step==='deliver'&&this.t<this.bubbleEnd&&['cover','offer'].includes(this.room.cookie?.beat))return this.bubble
   if(this.speech&&this.t<this.voice.subEnd)return this.voice.text
   if(this.t<this.bubbleEnd)return this.bubble
+  if(this.step==='free'&&this.room.t<this.room.until){
+   const line={mom:'今日辛苦你喇。食飯前記得洗手呀！',dining:'嘩，原來今晚食麻婆豆腐！',door:'今日行咗咁遠，留喺屋企歎吓先。',books:'嗱，依家可以睇埋嗰頁喇。',garden:'小白，頭先多謝你帶路呀！'}
+   if(this.room.reaction==='garden'&&!this.flags.waited&&this.flags.park!=='path')return '小白，開飯喇！'
+   return line[this.room.reaction]||this.room.text
+  }
   return this.place==='room'?this.room.text:''
  }
  get shot(){return this.cut||this.step==='opening'&&this.room.shot||ends.has(this.step)||this.choice}
  get who(){return this.step==='opening'?this.room.who:null}
  get h(){return this.place==='room'?this.room.h:(this.place==='entry'?170:123)+(this.p.y-332)*.338}
  get carry(){
-  if(this.step==='comic')return 'comic'
+  if(this.step==='comic')return this.flags.book?'':'comic'
   if(this.step==='pay')return 'coin'
   if(['leave','shoes','exit','chase','sprint','join','next'].includes(this.step))return 'empty'
-  if(this.flags.paid&&!['take','sitting','placed','decide'].includes(this.step)&&!ends.has(this.step))return 'full'
+  if(this.flags.paid&&!['take','sitting','placed','decide','free'].includes(this.step)&&!ends.has(this.step))return 'full'
   return ''
  }
  get hint(){
   if(this.choice||ends.has(this.step)||this.cut)return ''
   if(this.hintUntil>this.t)return this.tip
+  if(this.room.cookieHint)return this.room.cookieHint
   if(this.step==='sprint')return this.hornOn?'喇叭未停，先追近他':this.window?'現在叫他！':'等多一聲喇叭'
   if(this.step==='plank')return this.shaking?'木板在震，先停一停':'木板停了，現在過！'
   if(this.step==='lost'&&this.flags.steps<3)return '穩穩走三步，直行可以跑'
   if(this.step==='around'&&!this.flags.aunt)return '走近街坊，按「借過」'
   if(this.step==='placed')return '豆腐完整送達'
+  if(this.step==='comic'&&!this.room.cookieAction&&this.still>5&&this.still%12<5)return '點積木玩小車，或者找媽媽拎藍盆'
   if(this.step==='opening')return this.age>1.25?'推控制桿，或輕點畫面接手':''
   return this.age<4.2||this.still>5||this.pulse>this.t?this.task:''
  }
@@ -86,7 +99,14 @@ export class Episode {
   const list=targets(this)
   if(this.step==='sitting'&&this.flags.chat>=1)return list[1]
   if(this.step==='cafe'&&this.p.x>675)return list[1]
-  if(this.step==='comic'&&this.p.x<220&&this.p.y>434&&!this.flags.snack)return list[1]
+  if(['comic','ask','deliver','free'].includes(this.step)){
+   if(this.room.cookieAction)return this.room.cookieAction
+   if(this.step!=='free'&&this.p.x<220&&this.p.y>434&&this.room.cookieTarget)return this.room.cookieTarget
+  }
+  if(this.step==='chase'&&this.p.x<227)return list[1]
+  if(this.step==='market'&&this.p.x>659)return list[1]
+  if(this.step==='lost'&&this.p.x>828)return list[1]
+  if(this.step==='passed'&&this.p.x<223)return list[1]
   return list[0]
  }
  get nearest(){
@@ -107,8 +127,8 @@ export class Episode {
  get ball(){const f=(this.age%3)/3;return {x:790-768*f,y:345+f*143,dy:73*Math.abs(Math.sin(f*Math.PI*3))}}
  get difficulty(){return this.flags.support&&this.flags.spills>=2}
  save(){
-  const step=ends.has(this.step)||this.step==='decide'?'placed':this.step
-  this.storage=storeLocal(saveKey,{v:1,step,flags:this.flags,time:Math.round(this.elapsed)})
+  const step=ends.has(this.step)||['free','decide'].includes(this.step)?'placed':this.step
+  this.storage=storeLocal(saveKey,{v:2,step,flags:this.flags,time:Math.round(this.elapsed)})
   this.savedAt=this.t
  }
  message(msg,seconds=2.7){this.tip=msg;this.hintUntil=this.t+seconds}
@@ -167,34 +187,36 @@ export class Episode {
    this.bikeX=this.flags.road==='alley'?420:465;this.hornTime=-.15;this.laps=0;this.callFails=0
   }
   if(step==='join'){this.audio.stopMusic();this.cue('queue')}
-  if(step==='next')this.cue('welcome')
+  
   if(step==='lost'){
    this.water.grace=1.75;this.startDist=this.p.dist;this.lostFlag=false
-   if(!resumed)this.flags.steps=0
+   if(!resumed)this.flags.steps=this.flags.plays?.vendor?3:0
   }
-  if(step==='dodge'){this.pumpkinHit=false;this.cue('crash')}
+  if(step==='dodge')this.pumpkinHit=false
   if(step==='cafe')this.flags.chat=0
   if(step==='sitting'){
    this.water.reset()
    this.seated=true
-   if(!resumed)this.cue('rest')
+   if(!resumed&&!this.wired)this.cue('rest')
   }
-  if(step==='works')this.cue('truck')
+  
   if(step==='around'){if(!resumed)this.flags.aunt=this.difficulty;this.passing=resumed?-3:0}
   if(step==='park'){this.audio.stopMusic();this.cue('runners')}
-  if(step==='team'||step==='path'){if(step==='team')this.cue('cheer');else this.sound('birds')}
+  if(!this.wired&&(step==='team'||step==='path')){if(step==='team')this.cue('cheer');else this.sound('birds')}
   if(step==='gate'){this.audio.stopMusic();this.cue('bird')}
-  if(step==='deliver'){this.cue('home');this.reply=false}
+  if(step==='deliver'){if(!resumed&&!this.wired)this.cue('home');this.reply=!!resumed}
   if(step==='placed'){
-   this.flags.delivered=true;this.stopLine();this.cue('place');this.cue('proud')
+   this.flags.delivered=true;this.stopLine();this.cue('place');if(!this.wired||resumed)this.cue('proud')
   }
   if(step==='decide'){this.offer('finish');this.cue('gasp')}
   if(step==='hug'||step==='splash'){
    this.stopLine();this.branch=step
-   if(step==='splash')this.cue('grab')
+   if(step==='splash'){if(!this.wired)this.cue('grab')}
    else {this.sound('cloth');this.line('危險呀，小葵！',1.8)}
   }
+  if(step==='free'){this.stopLine();this.audio.stopMusic();this.audio.environment?.('room')}
   if(step==='photo'){
+   this.flags.ending=this.branch
    this.album[this.branch]=true;this.album.last=this.branch
    storeLocal(albumKey,this.album)
   }
@@ -215,7 +237,11 @@ export class Episode {
     if(id==='hello'){this.cue('kazama');this.moment('friend',3.4,()=>this.enter('dodge'))}
     else {this.line('唔好意思，借借！');this.moment('friend',1.5,()=>this.enter('dodge'))}
     break
-   case 'seat':this.flags.seat=id;this.enter(id==='sit'?'sitting':'rested');break
+   case 'seat':
+    this.flags.seat=id
+    if(id==='sit'){if(this.flags.plays)delete this.flags.plays.cafe;this.enter('sitting')}
+    else this.enter('rested')
+    break
    case 'crossing':this.flags.roadwork=id;this.enter(id);break
    case 'race':this.flags.park=id;this.enter(id);break
    case 'finish':this.enter(id);break
@@ -257,6 +283,7 @@ export class Episode {
  }
  go(mark){
   if(!mark||this.recover>0)return
+  if(mark.id==='album'||mark.id==='biteCookie'){this.act(mark.id);return}
   if(this.step==='sitting'&&this.seated&&['listen','lift','works'].includes(mark.id)){
    this.act(mark.id);return
   }
@@ -280,6 +307,7 @@ export class Episode {
    return
   }
   if(this.ended||this.choice||this.recover>0)return
+  if(this.step==='free'&&this.room.shot){this.room.tap(x,y);return}
   if(this.skip())return
   const focus=this.focus
   for(const m of [focus,...targets(this)]){
@@ -291,7 +319,7 @@ export class Episode {
   if(nextTo(this.p,x,y+this.h*.47,this.h*.37)){this.answer();return}
   this.selected=null
   if(this.place==='room'){
-   if(this.step==='comic'||this.step==='ask'){this.room.tap(x,y);return}
+   if(['comic','ask','free'].includes(this.step)){this.room.tap(x,y);return}
    if(y<315){this.line('兩隻手都忙緊，遲啲先啦！');return}
   }
   if(y<295&&this.inspect(x,y))return
@@ -317,12 +345,22 @@ export class Episode {
  act(id){
   const done=step=>()=>this.enter(step),fx=a=>this.sound(a)
   switch(id){
-   case 'snack':this.flags.snack=true;fx('paper');this.line('食完呢一塊就去，真㗎。');this.message('去矮桌放低漫畫');break
+   case 'snack':this.room.touchCookie();break
+   case 'biteCookie':this.room.touchCookie(true);break
+   case 'album':this.branch=this.flags.ending||this.album.last||'hug';this.enter('photo');break
+   case 'baby':this.giggleUntil=this.t+2;fx('chuckle');this.line('小葵，今次唔好伸手喇！');break
+   case 'wait':this.flags.road='main';this.flags.waited=true;this.enter('join',true);this.line('小白，原來你認得佢停車嘅地方！');break
+   case 'short':this.flags.express=true;this.enter('works');this.line('沿住紅郵筒轉彎，行少一截！');break
+   case 'shortcut':this.flags.shortcut=true;this.enter('gate');this.line('唔該晒！見到屋企喇。');break
    case 'book':this.flags.book=true;fx('paper');this.moment('book',.85,done('ask'));break
-   case 'mother':this.stopLine();this.cue('errand');this.moment('coin',4.55,done('leave'));break
-   case 'door':this.cue('door');this.enter('shoes');this.cue('careful');break
+   case 'mother':this.room.endCookie('mother');this.flags.book=true;this.stopLine();this.cue('errand');this.moment('coin',4.55,done('leave'));break
+   case 'door':
+    if(this.assets.waitForScene?.('shoes',this.flags)===false){
+     this.message('街景載入中，稍後再試。可以先在客廳走走。');return
+    }
+    this.cue('door');this.enter('shoes');this.cue('careful');break
    case 'shoes':fx('double');this.moment('shoes',1.14,done('exit'));break
-   case 'exit':this.stopLine();this.cue('okay');this.enter('chase');break
+   case 'exit':if(this.assets.waitForScene?.('chase',this.flags)===false){this.message('街景載入中，請稍後再試');return}this.stopLine();this.cue('okay');this.enter('chase');break
    case 'fork':this.offer('fork');break
    case 'closer':this.message(this.hornOn?'喇叭聲太大了！':'把握機會叫住佢',1);break
    case 'call':
@@ -374,7 +412,7 @@ export class Episode {
    case 'gate':this.enter('gate');break
    case 'indoor':this.cue('door');this.enter('indoor');break
    case 'indoors':fx('double');this.enter('deliver');break
-   case 'deliver':this.stopLine();this.cue('breath');this.moment('landing',1.3,done('placed'));break
+   case 'deliver':this.room.endCookie('deliver');this.stopLine();this.cue('breath');this.moment('landing',1.3,done('placed'));break
   }
  }
  restore(){
@@ -431,7 +469,7 @@ export class Episode {
    if(this.laps>=4)this.hornTime=2.54
   }
   if(step==='lost'&&f.steps===3&&!this.lostFlag){
-   this.lostFlag=true;this.cue('lost');this.message('問問右邊的街坊，怎樣回家？')
+   this.lostFlag=true;this.cue('lost');this.message('問街坊，或點右邊的紅郵筒抄近路')
   }
   if(step==='dodge'){
    const o=this.pumpkin
@@ -452,6 +490,8 @@ export class Episode {
   if(step==='next'&&this.age>=4.7&&this.age-dt<4.7)this.cue('found')
   if(step==='around'&&f.aunt&&p.x>745){this.enter('passed');return}
   if(step==='plank'&&p.x>749){this.enter('passed');return}
+  if(p.x>864&&x>.15&&!this.selected&&step==='market'){this.act('cafe');return}
+  if(p.x>864&&x>.15&&!this.selected&&step==='lost'&&f.steps>=3){this.act('short');return}
   if(p.x<96&&x<-.15&&!this.selected&&step==='backstreet'){this.act('corner');return}
   if(p.x>864&&x>.15&&!this.selected&&['chase','way','through','rested','passed','path','team','cafe'].includes(step)){
    this.act(step==='cafe'?'works':this.focus.id);return
@@ -459,7 +499,7 @@ export class Episode {
  }
  tick(dt,x=0,y=0){
   this.t+=dt;this.age+=dt
-  if(!this.ended)this.elapsed+=dt
+  if(!this.ended&&this.step!=='free')this.elapsed+=dt
   const key=Math.hypot(x,y)>.12,hit=key&&!this.axisHeld
   this.axisHeld=key
   if(!key)this.axisBlock=false
@@ -468,8 +508,11 @@ export class Episode {
   if(this.choice||this.cut||this.step==='placed')this.a.update(dt,this.p,0,this.h,1)
   if(this.choice){
    if(!key)this.heldChoice=false
-   else if(!this.heldChoice&&Math.abs(x)>.35){this.selection=x<0?0:1;this.heldChoice=true}
-   if(this.choice==='finish'&&this.t-this.choiceFrom>=4)this.pick(0)
+   else if(!this.heldChoice&&Math.abs(x)>.35){
+    const index=x<0?0:1
+    if(index!==this.selection){this.selection=index;this.choiceFrom=this.t;this.sound('click')}
+   }
+   
    return
   }
   if(this.cut){
@@ -514,7 +557,10 @@ export class Episode {
     this.audio.phrase?.('errand')
    }
    if(this.step==='deliver'&&this.age>2.34&&!this.reply){this.reply=true;this.cue('reply')}
-   if(this.step==='leave'&&this.room.zone==='door'&&!this.selected&&y<-.2){this.enter('shoes');this.cue('careful');return}
+   if(this.step==='leave'&&this.room.zone==='door'&&!this.selected&&y<-.2){
+    if(this.t>=(this.retryDoorAt||0)){this.retryDoorAt=this.t+.65;this.act('door')}
+    return
+   }
    if(this.step==='deliver')this.water.tick(dt,this.p,true)
   }else this.outside(dt,x,y)
   if(this.selected&&!this.p.goal){
@@ -528,10 +574,10 @@ export class Episode {
   let mood=this.dangerAt+1>t||this.recover>0||!calm?'wow':(t%5.8>3.28&&t%5.8<4.45?'impish':'idle')
   if(this.step==='sitting'||cut==='friend'||this.step==='placed')mood='impish'
   if(this.step==='decide'||cut==='stop'||cut==='aunt')mood='wow'
-  if(this.step==='comic'&&this.flags.snack)mood='smile'
+  if(this.step==='decide'&&this.selection===1)mood='smile'
   const carry=this.carry
-  return {carry,mood,look:this.lookEnd>t?Math.sign(this.lookAt-this.p.x):this.step==='sprint'?1:0,
-   speaking:this.speaking('shin'),gesture:this.step==='placed'?'boast':this.step==='decide'?'spread':'',
+  return {carry,mood,look:this.step==='decide'?(this.selection?1:.34):this.lookEnd>t?Math.sign(this.lookAt-this.p.x):this.step==='sprint'?1:0,
+   speaking:this.speaking('shin'),gesture:this.step==='placed'?'boast':this.step==='decide'?(this.selection?'spread':'point'):'',
    shoes:this.place!=='room'&&this.step!=='shoes',tilt:!calm?-.14:this.step==='lost'?.09:0,
    slosh:this.water.level,danger:max(this.water.danger,this.water.splash>0?.91:0)}
  }
@@ -542,7 +588,7 @@ export class Episode {
   else{
    if(this.place==='room')this.room.render(g)
    else renderStreet(g,this)
-   if(this.step!=='opening'&&!this.choice&&!['placed','decide'].includes(this.step))markTarget(g,this)
+   if(!this.choice&&!['placed','decide','opening','free'].includes(this.step))markTarget(g,this)
    if(this.fadeAt!=null&&this.t-this.fadeAt<.19){
     g.fillStyle='rgba(38,29,29,'+(.48*(1-(this.t-this.fadeAt)/.19))+')';g.fillRect(0,0,960,540)
    }

@@ -1,8 +1,6 @@
-// 246-C. The gate table gives physical locations, not a cue clock.
-// Each obstacle has at least one line that can be taken without stopping.
-// x is measured along the street, y at the soles of the shoes.
+// Two loose boards or one awkward encounter. A board only flexes once;
+// the carrier's actual velocity still drives the water after he lets go.
 import {drawKid,Acting} from './shin.js'
-import {dash} from './dash12.js'
 import {Water} from './water.js'
 import {neighbour} from './neighbours.js'
 import {prop} from './propsC.js'
@@ -10,110 +8,119 @@ import {prop} from './propsC.js'
 const {min,max,abs,hypot,sin,cos,PI}=Math
 const clamp=(v,lo=0,hi=1)=>max(lo,min(v,hi))
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
-const up=354,down=470,mid=411
-const planks=[
- // Lug the basin over the first loose joints. The intact side alternates.
- ['cone',down],['joint',up],['joint',down],['full',mid],
- // Tyres shake the loose end and the same board bends with each load.
- ['wheel',up],['cone',up],['wheel',down],['joint',up],
- // The excavator strikes in pairs. Its position tells you which end lifts.
- ['bucket',down],['bucket',up],['full',mid],['bucket',down],
- // Final stretch. Step around the braces and hold through the last jolt.
- ['cone',up],['wheel',down],['bucket',up],['full',mid]
-]
-const pavement=[
- ['pot',up],['crate',down],['lady',up],['pot',down],
- ['talk',down],['dog',up],['talk',up],['aunt',down],
- ['runner',up],['crate',down],['runner',down],['talk',up],
- ['dog',down],['pot',up],['runner',down],['talk',up]
-]
-const shaken=k=>['wheel','bucket','joint','full'].includes(k)
-const persons=k=>['lady','aunt','talk'].includes(k)
-const safeWidth=(gate,help)=>gate.kind==='full'?100:(help?62:42)
-const bonus=['慢慢嚟……我得嘅。','架車一郁，連豆腐都震埋。','哎吔！仲有一段。','豆腐呀，你要頂住呀！']
-const chatter=['借借，我趕住送豆腐！','唔該，畀我過一過吖。','點解個個都跑咁快㗎？','我見到公園喇！']
-
+const mid=411
+const finite=(v,fallback=0)=>Number.isFinite(v)?v:fallback
+const between=(v,lo,hi)=>v>=lo&&v<=hi
+const lift=(age,start,duration)=>between(age,start,start+duration)?sin(PI*(age-start)/duration)**2:0
+function boardOffset(c,x){
+ if(!c||c.age<0)return 0
+ const phase=c.age,where=clamp((x-c.entry)/(c.end-c.entry))
+ if(!c.idx)return (8*lift(phase,0,.75)-2*lift(phase,.75,.45))*sin(PI*where)
+ // Rear wheel crosses the end support. The loose edge rises before the
+ // downward stroke, then rocks back in the opposite direction.
+ return (-13*lift(phase,.27,.61)+12*lift(phase,.88,.46)-4*lift(phase,1.34,.38))*(1-where)
+}
 export function bridgeRun(r,saved={}){
  const timber=r.flags.roadwork==='plank'
- const pitch=timber?1000:1200
- const length=16*pitch
- const topSpeed=timber?261:310
- const stages=(timber?planks:pavement).map(([kind,y],i)=>{
-  const x=(i+[.57,.39,.52,.45][i%4])*pitch
-  const w=kind==='full'?213:shaken(kind)?158:kind==='talk'?149:kind==='runner'||kind==='dog'?114:79
-  return {kind,x,y,w,entry:x-w,end:x+w,idx:i,clear:false,alert:false}
- })
- const resume=saved?.plank===timber&&Number.isInteger(saved?.index)?clamp(saved.index,0,16):0
- const water=new Water()
+ const length=timber?2250:1610
+ const stages=(timber?[[590,218],[1500,287]]:[[784,178]]).map(([x,w],idx)=>({
+  x,w,idx,y:mid,entry:x-w,end:x+w,kind:timber?'full':'lady',
+  age:-1,clear:false,called:false,side:0,startY:mid,opened:-1,braced:false,releaseAt:-1,catch:false,landed:false
+ }))
+ const compatible=saved?.plank===timber&&Number.isInteger(saved.index)
+ const modern=compatible&&saved.v===15
+ const resume=compatible?clamp(modern?saved.index:Math.floor(saved.index*stages.length/16),0,stages.length):0
+ const minX=stages[resume-1]?.end??0,limit=stages[resume]?.end??length
+ const startX=modern?clamp(finite(saved.x,minX),minX,limit):minX
+ const startY=modern?clamp(finite(saved.y,mid),333,486):mid
+ const water=new Water(),p={x:startX,y:startY,vx:0,vy:0,speed:0,drive:0}
+ const act=new Acting(1)
+ for(const c of stages.slice(0,resume)){c.age=15;c.clear=true;c.opened=0;c.landed=true}
+ if(modern&&stages[resume]){
+  const c=stages[resume]
+  c.age=clamp(finite(saved.age,-1),-1,15)
+  c.side=Math.sign(finite(saved.side))
+  c.startY=clamp(finite(saved.startY,mid),333,486)
+  c.called=!!saved.called
+  c.clear=!!saved.clear
+  c.braced=!!saved.braced
+  c.releaseAt=finite(saved.releaseAt,-1)
+  c.opened=finite(saved.opened,-1)
+  c.catch=!!saved.caught
+  c.landed=!!saved.landed
+ }
  const m={
-  timber,length,t:0,water,index:resume,done:false,tip:'',tipEnd:0,grip:-1,goal:null,
-  blocked:false,foot:-4,noisy:-4,drip:-4,spilled:-1,
-  get progress(){return clamp(this.p.x/length)},
+  timber,length,t:0,p,act,water,index:resume,done:false,tip:'',tipEnd:0,goal:null,
+  blocked:false,foot:-4,press:-1,grip:0,strain:0,shock:0,heel:0,
+  get progress(){return clamp(p.x/length)},
   get current(){return stages[this.index]},
-  get help(){return r.flags.support&&(r.flags.spills||0)>=2},
-  get cam(){return this.p.x-267},
-  get held(){return this.grip===this.index},
-  get near(){return this.current&&this.current.entry-this.p.x<535},
+  get cam(){return p.x-267},
+  get held(){return !!this.current?.braced},
+  get near(){return !!this.current&&this.current.entry-p.x<(timber?315:345)},
   get sub(){return this.t<this.tipEnd?this.tip:''},
   get label(){
    const c=this.current
    if(!c||!this.near)return '向前'
-   if(persons(c.kind))return c.clear?'行過':'借過'
-   if(shaken(c.kind))return this.held?'踏穩':'穩住'
-   return c.kind==='dog'?'讓路':'繞過'
+   if(!timber)return c.clear?'行過':c.called?'你先行':'借過'
+   if(c.idx===1&&!c.landed&&between(c.age,.55,1.24))return '托起'
+   return this.held||c.landed||c.idx&&c.age>1.24?'向前':'扶穩'
   },
   get task(){
    const c=this.current
-   if(this.t<this.spilled)return '豆腐還在，重新踏穩再行'
-   if(!c)return '向右走，前面就是出口'
-   if(!this.near)return timber?'沿木板向右走，留意震動':'向右走，穿過街坊之間的空位'
-   if(persons(c.kind)&&!c.clear&&!this.help)return '按「借過」，請街坊讓開'
-   if(c.kind==='full'&&!this.held)return '整塊板在震，按「穩住」通過'
-   if(this.held)return '雙手托穩了，繼續向右走'
-   const side=c.y===up?'上':'下'
-   if(c.kind==='runner')return '跑步隊來了，靠'+side+'方走'
-   if(c.kind==='dog')return '小狗在追波，從'+side+'方繞過'
-   if(shaken(c.kind))return '走'+side+'方的穩板，或按「穩住」'
-   return '跟着腳印，從'+side+'方繞過'
+   if(!c)return '向右走，前面就是公園'
+   if(!this.near)return timber?'沿木板向右走，留意板邊':'向右走，跟街坊打個招呼'
+   if(!timber){
+    if(c.clear)return '趁有空位行過去'
+    if(c.age>=0)return c.side>0?'停一停，或從上面過':'停一停，或從下面過'
+    return '按「借過」，或走近讓街坊先行'
+   }
+   if(c.landed||c.idx&&c.age>1.24)return '繼續向右走'
+   if(c.idx&&between(c.age,.21,1.24))return '板尾回彈，鬆手接水！'
+   if(c.braced)return '雙手托穩，向右走'
+   return c.idx?'貨車來了，按「扶穩」或放慢腳步':'鬆桿讓木板回穩，或按「扶穩」'
   },
-  save(){return {index:this.index,plank:timber}},
-  say(line,d=1.65){this.tip=line;this.tipEnd=this.t+d},
-  relocate(){
-   const last=stages[this.index-1]
-   this.p={x:last?last.end+33:0,y:last?last.y:mid,vx:0,vy:0,speed:0,drive:0}
-   this.act=new Acting(1)
-   this.water.reset();this.water.grace=.4
-   this.blocked=false;this.goal=null;this.grip=-1
+  save(){
+   const c=this.current
+   return {v:15,index:this.index,plank:timber,x:p.x,y:p.y,age:c?.age,side:c?.side,startY:c?.startY,
+    called:c?.called,clear:c?.clear,braced:c?.braced,releaseAt:c?.releaseAt,opened:c?.opened,
+    caught:c?.catch,landed:c?.landed}
   },
+  say(line,d=1.52){this.tip=line;this.tipEnd=this.t+d},
   tap(x,y){
    if(!Number.isFinite(x+y))return
    const c=this.current
    const to=clamp(this.cam+x,0,length)
-   if(c&&this.near&&abs(c.x-to)<c.w+61&&(persons(c.kind)&&!c.clear||shaken(c.kind)&&y<308)){
+   if(c&&this.near&&abs(c.x-to)<c.w+62&&(timber||!c.clear)){
     this.answer();return
    }
-   this.goal={x:to,y:clamp(y,331,491)}
+   this.goal={x:to,y:clamp(y,333,486)}
   },
   answer(){
    const c=this.current
    if(!c||!this.near){
-    this.goal={x:min(c?c.entry-115:length,this.p.x+619),y:c?.y??mid}
-    return
+    this.goal={x:c?c.entry-115:length,y:p.y};return
    }
-   if(persons(c.kind)&&!c.clear){
-    c.clear=true;c.called=this.t
-    this.say(this.index===10?'借過呀！':'唔該，借借！',1.33)
-    r.sound('cloth')
-   }else if(shaken(c.kind)&&!this.held){
-    this.grip=this.index
-    // Take the slack out of the handles once, never add a speed boost.
-    water.u*=.32;water.v*=.32;water.risk*=.5
-    r.sound('wooden')
+   if(!timber){
+    if(!c.called&&!c.clear){
+     c.called=true;this.say('唔該，借借！',1.18);r.sound('cloth')
+    }else if(c.age>=.46&&!c.clear)this.open(c)
+   }else if(!c.landed&&(!c.idx||c.age<1.24)){
+    if(!c.braced){
+     c.braced=true;water.u*=.38;water.v*=.38;r.sound('cloth')
+    }
+    if(c.idx&&between(c.age,.55,1.24))c.releaseAt=c.age
+    this.press=this.t
    }
-   // Tap assistance only covers the current obstacle. A new stick input
-   // retakes steering immediately while retaining the two-handed brace.
-   const y=this.held?this.p.y:c.y
-   this.goal={x:c.end+52,y,align:!this.held}
+   this.goal={x:c.end+73,y:p.y}
+  },
+  release(cancel=false){
+   const c=this.current
+   if(!cancel&&timber&&c?.idx===1&&c.braced&&!c.landed&&this.press>=0&&this.t-this.press>.14&&between(c.age,.55,1.24))c.releaseAt=c.age
+   this.press=-1
+  },
+  open(c){
+   c.clear=true;c.opened=c.age
+   this.say(c.called?'你先啦！我唔趕時間……':'我哋諗埋一樣㖭！')
   },
   tick(dt,x=0,y=0){
    if(this.done)return true
@@ -124,90 +131,114 @@ export function bridgeRun(r,saved={}){
     return false
    }
    this.t+=dt
-   const p=this.p,c=this.current
-   if(c&&!c.alert&&this.near){
-    c.alert=true
-    if((c.kind==='wheel'||c.kind==='bucket'||c.kind==='full')&&this.t-this.noisy>4.2){
-     this.noisy=this.t;r.cue('truck')
-    }
-    if(c.idx%4===0)this.say((timber?bonus:chatter)[c.idx>>2])
-   }
-   const held=hypot(x,y)>.12
-   x=clamp(x,-1,1);y=clamp(y,-1,1)
-   if(held)this.goal=null
-   if(!held){
+   const c=this.current
+   const steering=hypot(x,y)>.12
+   if(steering){this.goal=null;x=clamp(x,-1,1);y=clamp(y,-1,1)}
+   else{
     x=y=0
     const g=this.goal
     if(g){
      const dx=g.x-p.x,dy=g.y-p.y
      if(abs(dx)<2.6&&abs(dy)<2.6)this.goal=null
-     else{
-      x=clamp(dx/20,-1,1);y=clamp(dy/16,-1,1)
-      if(g.align&&abs(dy)>32&&c&&p.x>c.entry-150)x=0
-     }
+     else {x=clamp(dx/18,-1,1);y=clamp(dy/15,-1,1)}
     }
    }
-   const grip=this.held&&c&&p.x>c.entry-30
-   const cap=grip?204:topSpeed
-   const damp=1-Math.exp(-dt*36)
-   const vx=p.vx+(x*cap-p.vx)*damp,vy=p.vy+(y*171-p.vy)*damp
-   const last=stages[this.index-1]
-   const minX=last?last.end+15:0
-   let nx=clamp(p.x+vx*dt,minX,length)
-   let ny=clamp(p.y+vy*dt,331,491)
+   const speed=timber?(this.held?172:222):234
+   const damp=1-Math.exp(-dt*24)
+   const vx=p.vx+(x*speed-p.vx)*damp,vy=p.vy+(y*145-p.vy)*damp
+   const floor=stages[this.index-1]?.end??0
+   let nx=clamp(p.x+vx*dt,floor,length),ny=clamp(p.y+vy*dt,333,486)
    this.blocked=false
-   let shake=0
-   if(c&&nx>=c.entry&&nx<=c.end+15){
-    const width=safeWidth(c,this.help)
-    const outside=abs(ny-c.y)>width
-    if(shaken(c.kind)){
-     // A player may keep moving through rough boards at walking pace.
-     // A burst only imparts momentum during the downstroke of the machine.
-     if((outside||c.kind==='full')&&!this.held){
-      const kick=sin(this.t*12)
-      shake=(c.kind==='joint'?175:219)*kick
-      if(!this.help&&abs(vx)>184&&abs(kick)>.66)water.risk+=dt*.85
+   if(c){
+    if(c.age<0&&nx>=c.entry){
+     c.age=0
+     if(timber){
+      r.sound('wooden')
+      if(c.idx)r.cue('truck')
+      else this.say('咦？塊板識得鞠躬㗎？')
+     }else{
+      c.startY=p.y
+      c.side=p.y>mid+7?1:p.y<mid-7?-1:y<0?-1:1
+      if(!c.called)this.say('左邊……定係右邊？',.89)
      }
-    }else{
-     const wait=persons(c.kind)&&!c.clear&&!this.help
-     if(wait||(outside&&p.x<=c.entry)){
-      nx=c.entry;this.blocked=true
-      if(this.goal&&(!this.goal.align||wait))this.goal=null
-     }else ny=clamp(ny,max(331,c.y-width),min(491,c.y+width))
+    }
+    if(c.age>=0){
+     const a=c.age
+     c.age+=dt
+     if(!timber){
+      // They sidestep in the same direction once. A fresh sideways input
+      // wins straight away; otherwise she politely walks around him.
+      if(!c.clear){
+       if(a>.3&&((ny-mid)*c.side< -24||a>(c.called?.96:1.39)||!x&&a>.71))this.open(c)
+       else if(!steering||abs(y)<.12){
+        // Interpolate a location, not an impulse added to last frame's
+        // velocity. Otherwise a faster display exaggerates the sidestep.
+        const dest=c.startY+(mid+c.side*48-c.startY)*smooth(c.age/.42)
+        if(a<.42)ny=p.y+clamp(dest-p.y,-dt*170,dt*170)
+        else if(a<.52)ny=p.y
+       }
+      }
+      if(c.clear){
+       const target=mid-c.side*31
+       if(c.side*(ny-target)>0)ny=p.y+clamp(target-p.y,-dt*177,dt*177)
+       else if(c.side*(p.y-target)>0&&abs(y)<.12)ny=target
+       if(this.goal)this.goal.y=target
+      }
+      if(!c.clear||c.age-c.opened<.48){
+       if(nx>=c.entry){nx=c.entry;this.blocked=true}
+      }
+     }else if(!c.idx){
+      if(a<.27&&c.age>=.27)water.impulse(c.braced?1.5:4.8)
+      if(c.age>.95)c.landed=true
+     }else{
+      if(a<.48&&c.age>=.48){water.impulse(c.braced?-1.8:-4.6);r.sound('wooden')}
+      if(a<.9&&c.age>=.9)water.impulse(c.braced?2.35:6.1)
+      if(between(c.age,.49,1.24)&&abs(x)<.25&&abs(vx)<72)c.releaseAt=c.age
+      if(!c.landed&&a<1.24&&c.age>=1.24)c.catch=c.releaseAt>=0||c.braced
+      if(!c.landed&&c.age>=1.69){
+       c.landed=true
+       r.cue('drip')
+       if(c.catch){
+        water.impulse(-2.8)
+        this.say(c.releaseAt>=0?'睇到冇？一滴都冇少！':'嘿，接住咗！')
+       }else{
+        this.say('右腳飲咗一啖。')
+        this.heel=.43
+       }
+      }
+     }
     }
    }
    const dx=nx-p.x,dy=ny-p.y
    p.vx=dx/dt;p.vy=dy/dt;p.x=nx;p.y=ny
    const travel=hypot(dx,dy/.55)
    p.drive=p.speed=travel/dt
-   if(this.act.update(dt,p,travel,139+(ny-331)*.25,1)&&this.t-this.foot>.125){
-    this.foot=this.t;r.sound(timber?'wooden':'step')
+   if(act.update(dt,p,travel,139+(ny-331)*.25,1)&&this.t-this.foot>.164){
+    this.foot=this.t;r.sound('step')
    }
-   const result=water.tick(dt,p,this.help,shake)
-   if(result==='spill'){
-    r.flags.spills=(r.flags.spills||0)+1
-    r.cue('spill')
-    this.relocate();this.spilled=this.t+1.1
-    this.say('爭啲就……好彩冇爛！')
-    return false
+   // One physical pose family throughout the tracking shot, even through
+   // the old 184 px/s cutoff. The arms absorb the stop before the water.
+   const grab=!!(timber&&c?.idx&&between(c.age,1.04,1.59)&&c.releaseAt>=0)
+   this.grip+=( (grab?.96:this.held&&!c.landed?.48:0)-this.grip)*(1-Math.exp(-dt*12))
+   this.strain+=(clamp(p.speed/300)-this.strain)*(1-Math.exp(-dt*7.2))
+   this.shock=timber?boardOffset(c,nx):0
+   this.heel=max(0,this.heel-dt)
+   if(water.tick(dt,p,!!r.flags.support)==='spill'){
+    // No rewinding the sale or the board on a sudden reversal.
+    this.heel=.43;r.cue('drip')
    }
-   if(result==='drip'&&this.t-this.drip>.8){
-    this.drip=this.t;r.cue('drip')
-   }
-   if(c&&nx>c.end+15){
-    this.index++
-    if(this.goal)this.goal.align=false
-    if(this.index===16){this.say('就到喇！');r.cue('bird')}
+   if(c&&nx>=c.end){
+    this.index++;this.press=-1
+    if(this.goal)this.goal.y=p.y
+    if(!this.current)r.cue('bird')
    }
    if(nx>=length-2.6)p.x=length
    return (this.done=p.x>=length)
   },
   render(g){paint(g,r,this,stages)}
  }
- m.relocate()
  return m
 }
-
 // The camera stays level with the player. Scenery repeats in depth only,
 // while the tools, join lines and other people use the same x as the feet.
 const outlines=new Map()
@@ -256,29 +287,6 @@ function lorry(g,t){
  }
  g.restore()
 }
-function digger(g,t){
- g.save()
- shape(g,'M-213 -66Q-246 -33 -215 -6L-178 0H-12Q33 -2 32 -36Q29 -65 -6 -69Z','#384457')
- for(let i=-199;i<7;i+=33)oval(g,i,-32,16,19,'#586075',1.7)
- shape(g,'M-253 -131L-70 -131L-14 -82L-16 -57L-251 -59Z','#eab52e')
- shape(g,'M-187 -131L-189 -213L-121 -214L-98 -130Z','#8eacba')
- shape(g,'M-191 -210L-122 -211L-183 -174Z','#dae9de',0)
- shape(g,'M-209 -223L-108 -223L-86 -129H-99L-121 -211H-196L-194 -130H-211Z','#ffd74d')
- lines(g,'M-242 -113L-186 -113 M-244 -104L-188 -105 M-239 -91L-229 -94 M-98 -91L-68 -104 M-81 -89L-65 -94')
- const lift=clamp(.55+.47*cos(t*3))
- g.translate(-48,-87);g.rotate((lift-.5)*.25)
- shape(g,'M-4 9L-19 -4L27 -153L46 -164L195 -147L189 -125L55 -128Z','#f8d541')
- lines(g,'M-7 -64L39 -146L147 -143','#4f4343',7)
- lines(g,'M-6 -65L38 -146L147 -143','#ada8a1',3)
- oval(g,0,0,8,8,'#b99133',2)
- g.translate(184,-136);g.rotate(.02+lift*.31)
- shape(g,'M-11 -7L20 -11L68 155L41 162Z','#eab82d')
- shape(g,'M38 148L-44 174L-27 194L59 190Q100 163 76 140L58 130Z','#ebbb2c')
- shape(g,'M-47 175L21 178L48 152L29 190L-31 195Z','#fad953')
- oval(g,0,0,8,8,'#b99133',2);oval(g,54,146,10,11,'#edcf64',1.7)
- lines(g,'M23 7L61 113 M15 6L52 118 M62 158L46 180 M49 165L62 176')
- g.restore()
-}
 function background(g,r,m,stages){
  const {cam,t,timber}=m
  const pano=cam*.42,w=1140
@@ -323,15 +331,12 @@ function background(g,r,m,stages){
   }
   return
  }
- // Machinery moves behind the orange work rail, well away from the lane.
- for(const c of stages){
-  if(!['wheel','bucket','full'].includes(c.kind))continue
-  const x=c.x-cam
-  if(x< -347||x>1317)continue
-  g.save();g.translate(x,300)
-  if(c.kind==='bucket'){g.translate(-63,0);digger(g,t)}
-  else lorry(g,t)
-  g.restore()
+ // One continuous reversing truck. The wheels reach the joint just
+ // before the plank lifts; after that the vehicle leaves the frame.
+ const c=stages[1],travel=max(c.age,0)*423
+ const lx=c.x+432-cam-travel
+ if(lx> -270&&lx<1230){
+  g.save();g.translate(lx,300);g.scale(-1,1);lorry(g,max(c.age,0));g.restore()
  }
  g.fillStyle='#705444';g.fillRect(0,302,960,238)
  for(let j=Math.floor(cam/240)-1;j<=(cam+960)/240;j++){
@@ -362,134 +367,138 @@ function boards(g,m){
   }
  }
 }
-function warning(g,m,c){
- const high=c.y===up,full=c.kind==='full'
- const y=full||!high?321:417
- const x=c.entry-m.cam
- g.save()
- g.translate(x+1.65*sin(58*m.t),y+2*cos(34*m.t))
- g.scale(2*c.w/310,full?2:1)
- shape(g,'M0 0L310 0L310 94L201 92L117 94L0 93Z','#cfa05f',2)
- lines(g,'M0 9L311 9 M0 85L309 85','#ffe19c',1.8)
- lines(g,'M8 38L61 38L70 41L85 41M95 25L125 23 M199 58L264 57 M288 15L310 15M243 67L302 71M65 62L108 63 M109 60L141 60','#896439',1.6)
- for(const k of [7,289]){
-  g.save();g.translate(k,3)
-  shape(g,'M0 0H14V87H-1Z','#fde16a')
+function flex(g,m,c){
+ const x=c.entry-m.cam,w=2*c.w
+ if(x>970||x+w< -10)return
+ const hinge=boardOffset(c,c.entry),middle=boardOffset(c,c.x)
+ g.save();g.translate(x,321)
+ shape(g,'M0 0H'+w+'V192H0Z','#705444',1)
+ // First board bows in the middle. The second pivots about its far nail.
+ for(let part=0;part<2;part++){
+  const left=part?middle:hinge,right=part?0:middle
+  g.save();g.translate(part*w/2,left)
+  g.transform(w/2/228,(right-left)/228,0,1,0,0)
   for(let j=0;j<4;j++){
-   g.translate(0,19)
-   shape(g,'M0 0L14 -10V-1L0 9Z','#49362a',0)
-  }
-  g.restore()
- }
- g.restore()
- for(const at of [x+32,x+2*c.w-49]){
-  g.save();g.translate(at,y-4+4*sin(m.t*17))
-  const d='M-15 -4L-22 -23 M-3 -8L2 -29 M9 -6L20 -20'
-  lines(g,d,'#fff8d6',6);lines(g,d,'#a04819',2.7)
-  for(let j=0;j<4;j++){
-   const q=(m.t*1.8+j*.21)%1
-   g.save();g.globalAlpha*=1-q
-   oval(g,j*9-12+q*15,-q*25,4+q*6,4+q*3,'#fff1b3',1,'#98714a')
+   g.save();g.translate(0,j*48)
+   shape(g,'M-.5 0L229 0V48H-.5Z',j%2?'#c9985f':'#d6a45f',0)
+   lines(g,'M0 1L228 1M0 47H228','#755133',1.7)
+   lines(g,'M1 4L228 4 M42 31L95 32L113 30 M138 38L161 36L201 36','#f6ce91',1.4)
+   lines(g,'M8 20L61 19L70 22L85 21 M95 15L125 13 M188 27L218 25 M147 30L162 28L186 28','#86582d',1.4)
+   if(j===part+1)oval(g,114,27,11,4,'#ba8042',1.3,'#805431')
    g.restore()
   }
   g.restore()
  }
-}
-function prints(g,x,y,t){
- for(let i=0;i<4;i++){
-  g.save();g.translate(x-96+35*i,y+(i%2?-10:10))
-  const k=.86+.14*cos(t*5-i*1.7)
-  g.scale(k,k)
-  shape(g,'M-11 -6L-5 -5V5L-11 6Q-16 0 -11 -6Z M-2 -5C8 -12 14 -6 14 0C14 9 5 10 -2 5Z','#fff8ce',1.6,'#986831')
+ for(const left of [true,false]){
+  g.save();g.translate(left?2:w-20,left?hinge:0)
+  shape(g,'M1 0H17L18 190H0Z','#f7cd5e')
+  for(let n=0;n<7;n++){
+   shape(g,'M1 16L17 4V16L1 28Z','#44342b',0)
+   g.translate(0,26)
+  }
   g.restore()
  }
+ const active=c===m.current&&m.near
+ if(active&&!c.landed){
+  const amp=c.age<0?1:clamp(abs(hinge+middle)/5)
+  g.save();g.globalAlpha*=amp
+  blips(g,14,hinge+3*sin(m.t*6))
+  if(c.idx)blips(g,6,180+hinge)
+  g.restore()
+ }
+ g.restore()
+}
+// The market customer is carrying a second shopping bag with long onions.
+// It follows the wrist of the existing side-on walk drawing.
+function marketBag(g,x,y,h,t,walk){
+ const bob=walk?-abs(sin(t*6.8)*18)*.2:1.4*sin(2.2*t)
+ g.save();g.translate(x,y);g.scale(-h/300,h/300);g.translate(25,-136+bob)
+ g.rotate(walk?.1*sin(6.8*t):.03*sin(t*2))
+ shape(g,'M15 34L26 -27L32 -27L29 -5L36 -17L43 -15L25 37Z','#4d8853',1.5)
+ shape(g,'M9 37L18 -21L24 -23L22 1L28 -9L29 -5L18 41Z','#83b14e',1.5)
+ shape(g,'M17 46L25 7L31 8L25 48Z','#e2ebb8',1.15)
+ oval(g,4,36,14,15,'#f1a845',1.45);oval(g,-8,35,10,11,'#cf6847',1.4)
+ shape(g,'M-18 28L-11 14L-3 29L12 33L20 18L28 30L29 77Q8 85 -17 76Z','#fcf2d6',1.6)
+ lines(g,'M-11 18Q2 -10 19 21 M-12 67L-10 42 M21 44L23 72','#9a7563',1.9)
+ shape(g,'M-14 46L24 49V59L-14 56Z','#ec8d75',0)
+ g.restore()
+}
+function passer(g,m,c){
+ const age=max(0,c.age),walk=c.clear
+ const go=walk?max(0,age-c.opened):0
+ const move=c.side*55*smooth(age/.42)
+ const x=c.x-m.cam-7*smooth(age/.41)-go*126
+ const y=mid+move+c.side*14*smooth(go/.46)
+ if(x< -100||x>1050)return
+ const h=262+(y-mid)*.3
+ const time=m.t+1.15
+ const shuffle=c.age>=0&&age<.44
+ g.save()
+ shadow(g,x,y,h*.19)
+ neighbour(g,'aunt',x,y,h,time-.69,{face:-1,react:age>0&&go<.65,talk:age>.28&&age<.82,walk:walk||shuffle})
+ marketBag(g,x,y,h,time,walk||shuffle)
+ if(c===m.current&&m.near&&!walk)blips(g,x+7,y-h+5*sin(6*m.t))
+ g.restore()
+}
+function drop(g,m,c){
+ // The droplet starts and ends at the projected rim, independently of the
+ // frame rate. With no brace the last part of the trajectory hits a shoe.
+ const t=c.age
+ if(t<.92||t>=1.69)return
+ const k=clamp((t-.92)/.77),p=m.p,h=139+(p.y-331)*.25
+ const misses=c.age>=1.24?!c.catch:c.releaseAt<0&&!c.braced
+ const down=misses?smooth((k-.68)/.32):0
+ const rim=267+h*(.405+.11*m.strain-.028*m.grip)
+ const x=rim+30*sin(k*PI)-down*(h*.43-24)
+ const y=p.y+m.shock-h*.455-94*4*k*(1-k)+down*(h*.455-4)
+ g.save();g.translate(x,y);g.rotate(.22+2.8*k)
+ const size=.52+.48*sin(PI*k)
+ g.scale(size,size)
+ shape(g,'M0 -15C-4 -8 -10 -2 -9 3Q-9 12 0 12Q9 11 9 2Q8 -4 0 -15Z','#9eeade',2,'#286375')
+ lines(g,'M-4 -1 Q-7 4 -2 6','#fffef1',2.6)
+ g.restore()
 }
 function paint(g,r,m,stages){
  const {cam,t,p,water}=m
- const roles=[]
- g.save()
- g.lineCap='round';g.lineJoin='round'
+ g.save();g.lineCap='round';g.lineJoin='round'
  background(g,r,m,stages)
- if(m.timber)boards(g,m)
- function on(y,paint){roles.push({y,paint})}
- function thing(k,x,y,w,a=0){
-  on(y,()=>{shadow(g,x,y,w*.5);prop(g,k,x,y,w,a)})
+ if(m.timber){
+  boards(g,m)
+  for(const c of stages)flex(g,m,c)
  }
- function actor(k,x,y,h,o={},delay=0){
-  on(y,()=>{
-   g.save()
-   // A passer-by in the foreground briefly occludes the player. Preserve
-   // the silhouette of the bowl as the two characters pass each other.
-   const cover=smooth((90-abs(x-267))/50)*smooth((y-p.y)/60)
-   g.globalAlpha*=1-.66*cover
-   shadow(g,x,y,h*(k==='dog'?.62:.18))
-   neighbour(g,k,x,y,h,t+delay,o);g.restore()
-  })
+ const exit=m.length-cam
+ if(exit<1130){
+  shadow(g,exit,340,33);prop(g,'pot',exit,340,75)
+  shadow(g,exit+95,402,54)
+  neighbour(g,'dog',exit+95,402,85,t,{face:-1,react:true})
  }
- for(const c of stages){
-  const x=c.x-cam,y=c.y===up?463:352
-  if(x< -440||x>1430)continue
-  const k=c.kind,near=c===m.current&&m.near,opened=c.clear||m.help||c.idx<m.index
-  const s=c.clear?smooth((m.t-c.called)/.36):opened?1:0
-  if(shaken(k))warning(g,m,c)
-  if(k==='cone'){
-   thing('cone',x-44,y-7,49);thing('cone',x+37,y+18,54)
-   on(y-6,()=>{
-    g.save();g.translate(x,y)
-    lines(g,'M-43 -64Q-11 -38 37 -47','#3e2c2c',9)
-    lines(g,'M-43 -64Q-11 -38 37 -47','#ffe467',5)
-    g.setLineDash([6,8]);lines(g,'M-43 -64Q-11 -38 37 -47','#55382a',5);g.restore()
-   })
-  }else if(k==='crate'||k==='pot'){
-   thing(k,x+19,y-17,72)
-   thing(k,x-12,y+20,72)
-   if(k==='crate')thing('pumpkin',x+45,y+26,36)
-  }else if(persons(k)){
-   const close=abs(x-267)<240
-   const yy=mid+(y-mid)*s
-   actor(k==='aunt'?'aunt':'lady',x-36-28*s,yy+5,243,{face:close?-1:1,talk:!s,walk:s>0&&s<1,react:s>0&&close},c.idx*.09)
-   if(k==='talk'){
-    actor('aunt',x+53+48*s,yy-12,239,{face:-1,talk:s===0,walk:s>0&&s<1,react:s>0&&close},1.7)
-   }else thing('pot',x+43,y-4,64)
-   if(!opened&&near)on(550,()=>blips(g,x-8,yy-226+4*sin(t*5)))
-  }else if(k==='dog'){
-   const bx=x-67+35*sin(t*3.1)
-   const by=y+12*sin(t*4)
-   actor('dog',bx+88,by,91,{face:-1,walk:true,react:true},.25)
-   on(by+15,()=>{shadow(g,bx,by+15,19);prop(g,'ball',bx,by+13-29*abs(sin(t*4.2)),42,-t*2)})
-  }else if(k==='runner'){
-   for(let i=0;i<3;i++){
-    const tx=x+(i-1)*99-clamp((p.x-c.x)*.52,-180,180)
-    actor('runner',tx,y+(i%2?18:-19),223+i*8,{face:-1,walk:true,variant:i},i*.5)
-   }
-  }
-  if(near&&x>235&&k!=='full'&&!m.held)prints(g,x-c.w+49,c.y,t)
+ const street=!m.timber,behind=stages[0].side<0
+ if(street&&behind)passer(g,m,stages[0])
+ const h=139+(p.y-331)*.25,wet=m.heel>0
+ const a=Object.create(m.act)
+ // He sidesteps with his chest turned towards the exit. Keeping both
+ // elbows on one registration removes the atlas/slow-pose discontinuity.
+ a.shown=2
+ if(wet){
+  const heel=sin(m.heel/.43*PI)
+  a.feet=m.act.feet.map((f,i)=>i?{...f,lift:f.lift+29*heel}:f)
  }
- const h=139+(p.y-331)*.25
- on(p.y,()=>{
-  shadow(g,267,p.y,h*.32)
-  const shake=m.current&&shaken(m.current.kind)&&p.x>m.current.entry&&
-   (m.current.kind==='full'||abs(p.y-m.current.y)>safeWidth(m.current,m.help))
-  const risk=max(water.danger,water.splash>0?.93:0)
-  g.save();if(shake)g.translate(0,(m.held?.8:2.3)*cos(t*33))
-  if(r.assets.dash12&&p.vx>184&&!m.held&&!m.blocked&&risk<.76)dash(g,r.assets.dash12,267,p.y,h,1,p.x)
-  else drawKid(g,{x:267,y:p.y},m.act,h,t,{
-   shoes:true,carry:'full',slosh:water.level,danger:risk,steady:m.held&&shake?.53:undefined,
-   mood:m.blocked||risk>.55?'wow':m.held?'proud':t%5>3.9?'impish':'idle',
-   tilt:shake?-.13:m.held?.08:0,look:1,
-   speaking:m.t<m.tipEnd?.3+.4*sin(t*20):0
-  })
-  g.restore()
-  if(m.blocked||risk>.64)blips(g,313,p.y-h+8)
+ const risk=water.danger,foot=p.y+m.shock
+ // Squint on each short burst of effort, then open his eye to watch the
+ // loose end. The half-open puff cel does not animate a speaking mouth.
+ const effort=m.timber&&m.current?.age<0&&!m.near||wet
+ const pace=m.strain*(effort?.93:.72)
+ shadow(g,267,foot,h*.32)
+ drawKid(g,{x:267,y:foot},a,h,t,{
+  profile:true,shoes:true,carry:'full',rush:pace,slosh:water.level,danger:risk,
+  steady:m.grip,look:1,speaking:t<m.tipEnd?.45+.33*sin(t*20):m.blocked?.3:.21
  })
- if(!m.current||m.index===15){
-  const x=m.length-cam
-  if(x<1130){
-   thing('pot',x,339,75)
-   actor('dog',x+77,411,86,{face:-1,react:true})
-  }
+ if(wet){
+  const k=1-m.heel/.43
+  for(let i=0;i<3;i++)oval(g,290+(-16+i*22)*k,foot-6-(i===1?26:14)*sin(PI*k),3.2*(1-k),5*(1-k),'#a3f3e9',1.2,'#437482')
  }
- roles.sort((a,b)=>a.y-b.y)
- for(const role of roles)role.paint()
+ if(street&&!behind)passer(g,m,stages[0])
+ if(m.blocked||risk>.64)blips(g,314,foot-h+8)
+ if(m.timber)drop(g,m,stages[1])
  g.restore()
 }

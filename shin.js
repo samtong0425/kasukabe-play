@@ -2,6 +2,7 @@
 // Head, eye, mouth & hair shapes traced as a single family of turn drawings.
 // All body poses use the same neck registration, sleeves, skin, socks and feet.
 import {shinPaint as cel} from './cels.js'
+import {placeProp} from './table.js'
 import {drawBasin,drawComic} from "./basin.js"
 const {ink,black,skin,red,shorts,sock}=cel
 const shapes=new Map()
@@ -35,7 +36,7 @@ function brows(g,v,mood,x,y,i){
  g.save();g.translate(x,y)
  const far=v===0&&i
  // The outside corner is short on the far brow, and long on the near one.
- const sync=mood==='impish'?(i?2:-8):mood==='wow'?-5:mood==='sheepish'?(i?-5:3):0
+ const sync=mood==='sneak'?(i?-14:4):mood==='impish'?(i?2:-8):mood==='wow'?-5:mood==='sheepish'?(i?-5:3):0
  g.translate(0,sync)
  if(mood==='annoyed'){
   g.translate(i?5:-6,i?11:0);g.rotate(i?-.23:.19)
@@ -149,7 +150,8 @@ function heads(g,v,mood,blink,m,gaze){
   path(g,caught?'M-27 -2 Q-14 6 -2 -1 Q2 -4 3 -8':'M-28 -4 Q-10 11 8 -7',null,3.1)
  }else if(happy){
   g.rotate(.23);path(g,'M-37 -7 Q-14 -28 14 -23 Q35 -14 23 6 Q-23 17 -37 -7Z',cel.mouth,2.9)
- }else oval(g,0,-1,4.35,2.8,ink,0,-.46)
+ }else if(mood==='sneak')path(g,'M-16 -4 Q-10 -2 2 -4',null,3.1)
+ else oval(g,0,-1,4.35,2.8,ink,0,-.46)
  g.restore()
  if(happy||impish){
   for(let i=0;i<3;i++)path(g,'M'+(lx-38+i*10)+' '+(ly+40)+'l-4 10',null,2.4,cel.blush)
@@ -448,14 +450,14 @@ export function drawKid(g,w,a,h,t,op={}){
  const clear=street?(face<0?w.x:960-w.x)/z:Infinity
  const gather=street?amount((240-Math.min(w.x,960-w.x)/z)/47):0
  const extend=amount((clear-232)/123)
- const turn=courier?Math.max(enter,brace,pace)*extend:0
+ const turn=courier?(op.profile?1:Math.max(enter,brace,pace)*extend):0
  const inward=street?Math.max(-54,Math.min(54,Math.max(0,199-w.x/z)-Math.max(0,199-(960-w.x)/z)))*face:0
  const blink=op.blink||[1.4,3.16,5.11,7.6,11,13.4,15,18.5].some(v=>t%20>=v&&t%20<v+.102)
  const actBeat=op.accent||0
  const reach=gesture==='point'&&!moving&&!back
  const spread=gesture==='spread'&&!moving&&!back
  const snack=gesture==='snack'||gesture==='bite'||gesture==='orange'
- const stash=gesture==='hide',paper=gesture==='paper'
+ const stash=gesture==='hide',paper=gesture==='paper',packet=gesture==='packet'
  const think=gesture==='thinking'&&!moving&&!back
  const b=a.bob||0
  const drift=(a.shift||0)*face
@@ -475,7 +477,8 @@ export function drawKid(g,w,a,h,t,op={}){
   const bend=moving||settling?knee*(f.lift*.65+4)+Math.max(-9,Math.min(14,delta*.11)):0
   const outward=(!moving&&!settling||depth>.82||side===0||side===4)?f.s*face<0:knee<0
   const spring=lateral&&op.shoes&&side===2&&knee>.55?pace:0
-  const p=settling?a.end.phase:a.phase
+  const phase=settling?a.end.phase:a.phase
+  const p=Number.isFinite(phase)?phase:0
   const raised=(settling?a.landing[f.s>0?1:0].lift:f.lift)>.001
   // Roll off the tip of the yellow shoe. The toe remains on the same
   // floor point as its heel lifts. The next drawing unwinds in midair.
@@ -506,7 +509,7 @@ export function drawKid(g,w,a,h,t,op={}){
  }
  // Arms are assigned to a single pose before applying the layer order.
  // An occupied near hand must never get a second hand on the hip.
- const held=snack||paper||stash
+ const held=snack||paper||stash||packet
  const boast=gesture==='boast'&&!moving&&!back
  const freeNear=!held&&!think&&!boast
  function strideArm(near){
@@ -536,6 +539,7 @@ export function drawKid(g,w,a,h,t,op={}){
   arm(g,82,223,x,y,79+20*tuck-65*arc,337-47*tuck-8*arc,'cracker',false,-arc*.24)
  }
  function far(){
+  if(packet){arm(g,239,225,280,267,278,301,'fist');return}
   if(hiddenFar){
    g.save();g.translate(342,0);g.scale(-1,1);tuckArm();g.restore()
   }else if(boast){
@@ -621,6 +625,15 @@ export function drawKid(g,w,a,h,t,op={}){
   g.translate(-224,-227)
   path(g,'M201 231 L278 184 Q284 179 290 184 L307 218 L261 252 Q238 276 221 252',red,3.7)
   path(g,'M289 186 Q313 177 318 162 L323 148 Q327 141 332 149 L330 162 L341 146 Q348 140 348 150 L342 164 Q359 149 358 160 L348 177 Q328 198 304 206Z',skin,3.3)
+  g.restore()
+ }else if(packet){
+  // Shoulder, elbow and thumb close in that order. The package is painted
+  // in the same local frame as the hand, not a second independent sprite.
+  const q=op.lift??1,x=257-39*q,y=315-40*q+4*(op.rustle||0)
+  arm(g,97,226,139+q*4,295-6*q,x-36,y+10,null)
+  g.save();g.translate(x,y);g.rotate(-.06+.19*q)
+  if(op.packetVisible!==false)placeProp(g,'snack',0,0,2.72,0,1.41)
+  grip(g,-37,6,-1,true)
   g.restore()
  }else if(paper&&!back){
   g.save();g.translate(0,Math.round(Math.sin(t*5)*3));newspaper(g);g.restore()
