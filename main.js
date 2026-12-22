@@ -31,7 +31,7 @@ function ready(){
  $('#fresh').hidden=!s
  label('#begin',s?(s.flags.delivered?'重看結局':'繼續故事'):'開始豆腐篇')
  label('#trial b',sample&&sample.flags.finishTime==null?'續玩短篇':'短篇')
- label('#help','V16.2　完整豆腐篇 · 街區探索 · 雙結局｜推桿或點地面走動')
+ label('#help','V16.3　完整豆腐篇｜可於暫停選單自由散步')
 }
 function episodeTime(){
  const sec=Math.floor(r.flags.finishTime??r.elapsed)
@@ -92,6 +92,7 @@ function chapterUI(){
    b.classList.toggle('active',key===r.branch)
   }
   label('.success span', (r.branch==='hug'?'另一種收結':'飛來的豆腐')+'　·　'+(both?'2 / 2':'1 / 2')+'　·　'+episodeTime())
+  const rows=$('#timingRows');rows.replaceChildren(...labels.map((name,i)=>{const row=document.createElement('div');const sec=Math.round(r.flags.stageTimes?.[i+1]||0);row.textContent=name+'　'+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');return row}));$('#timings').hidden=preview
  }
 }
 function showMenu(){
@@ -101,6 +102,7 @@ function showMenu(){
  label('#tip',ep&&r.mini?.isOuting?'點街口換場景。鍵盤：1–3 去相鄰街道，F 地圖，Q 繼續，X 返回散步。':ep&&r.choice?'點選答案，或推左、右再按「確認」。':ep&&r.mini?'用控制桿或直接點畫面。右下角按鈕會隨情況改變。':ep&&r.carry==='full'?'直路可以跑，轉彎前收慢，停步讓水面回穩。':'推控制桿或點地面移動，按右下角手掌互動。')
  $('#progress').hidden=!ep
  $('#assist').hidden=!ep
+ $('#stroll').hidden=!ep||r.flags.trial||!!r.mini||!!r.reel||!!r.cut||!!r.choice||['opening','placed','decide','hug','splash','photo','deliver'].includes(r.step)
  if(ep){
   label('#assist','協助　'+(r.flags.support?'自動':'關閉'))
   const part=r.flags.trial?trialPart():r.chapter-1
@@ -127,7 +129,7 @@ let musicOn=true
 try{musicOn=localStorage.getItem('kasukabe.score')!=='off'}catch{}
 function applyMusic(){
  audio.musicEnabled(musicOn)
- label('#music',musicOn?'配樂　開':'配樂　關')
+ label('#music',musicOn?'經典配樂　開':'經典配樂　關')
  $('#music').setAttribute('aria-pressed',String(musicOn))
 }
 applyMusic()
@@ -272,7 +274,7 @@ function pause(reason=''){
  if(book.open)book.close()
  if(!r||r.title||hold)return
  advance();clearPad()
- if(mode==='story'&&r.mini)r.save()
+ if(mode==='story')r.save()
  movie.freeze(true);hold=true;audio.pause(true)
  showMenu();label('#feedback',reason||(mode==='story'?(r.storage?'已玩 '+episodeTime()+(r.flags.trial?'　試玩進度獨立儲存':'　進度儲存在此瀏覽器'):'此瀏覽器未能儲存進度'):fps()||'可切換配音或試聽'))
  menu.showModal()
@@ -375,6 +377,7 @@ $('#explore').onclick=()=>{
  if(hold||!r.ended)return
  clearPad();lastCredit='';r.enter('free',true);c.focus({preventScroll:true});paint()
 }
+$('#stroll').onclick=()=>{if(mode!=='story'||!hold||$('#stroll').hidden)return;resume();r.beginActivity('wander',{zone:r.place});paint()}
 $('#home').onclick=$('#finishHome').onclick=titleScreen
 $('#assist').onclick=()=>{r.flags.support=!r.flags.support;r.save();showMenu();label('#feedback',r.flags.support?'連續失衡兩次後，減弱震動。':'保留原有震動幅度。')}
 

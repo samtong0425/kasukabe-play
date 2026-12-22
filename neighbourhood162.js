@@ -6,6 +6,7 @@ import {drawKid,Acting} from './shin.js'
 import {neighbour} from './neighbours.js'
 import {prop} from './propsC.js'
 import {Water} from './water.js'
+import {hasStory,storyInterlude} from './story163.js'
 
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
 const dist=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*1.35)
@@ -22,14 +23,14 @@ const spots={
 const notes={room:'今天的差事已經完成。',entry:'鞋子要擺好才不會絆倒人。',gate:'門口的狗狗也想出去散步。',lane:'紅色信箱旁有一條較寬的街。',alley:'晾衣服的方向可以幫你認路。',estate:'小販正在整理空盆。',market:'別擋着別人買菜。',cafe:'坐一會兒，看看其他人在做甚麼。',works:'聽清楚提示，才走到前面。',park:'原來公園可以兜回家門前。'}
 const rules={
  outbound:{title:'追蹤小販',start:'gate',required:['bell','memory'],zones:['gate','lane','alley','estate'],finish:'lane',carry:'empty'},
- return162:{title:'豆腐的回程',start:'estate',required:['balance','directions'],zones:['estate','alley','lane','gate'],finish:'lane',carry:'full'},
+ return162:{title:'豆腐的回程',start:'estate',required:['balance'],zones:['estate','alley','lane','gate'],finish:'lane',carry:'full'},
  market162:{title:'菜檔小插曲',start:'market',required:['market'],zones:['market','estate','cafe'],finish:'market',carry:'full'},
  cafe162:{title:'茶座的笑話',start:'cafe',required:['story'],zones:['cafe','market'],finish:'cafe',carry:'full'},
  works162:{title:'路面有變',start:'works',required:['plan'],zones:['works','cafe','park'],finish:'works',carry:'full'},
  park162:{title:'公園小挑戰',start:'park',required:['ball'],zones:['park','gate'],finish:'park',carry:'full'},
  wander:{title:'自由探索',start:'room',required:[],zones:Object.keys(names),finish:'room',carry:''}
 }
-const goals={bell:'在住宅街辨認車鈴',memory:'在後巷記住地標',balance:'在豆腐檔試捧穩藍盆',directions:'在後巷找回正確路向',market:'幫菜檔辨認貨品',story:'聽客人談話，找出笑點',plan:'在工程旁規劃路線',ball:'與小狗玩腳下傳球'}
+const goals={bell:'在住宅街辨認車鈴',memory:'在後巷記住地標',balance:'在豆腐檔試捧穩藍盆',directions:'在後巷找回正確路向',market:'幫朋友截住滾動的南瓜',story:'在茶座觀察客人',plan:'沿工程路段找安全空位',ball:'與小狗玩腳下傳球'}
 const taskZone={bell:'lane',memory:'alley',balance:'estate',directions:'alley',market:'market',story:'cafe',plan:'works',ball:'park'}
 const freeActivities={lane:'bell',alley:'memory',estate:'balance',market:'market',cafe:'story',works:'plan',park:'ball'}
 function box(g,x,y,w,h,c=paper,stroke=ink,r=14){
@@ -223,24 +224,25 @@ export function makeGame(kind,state=null,r=null){
 // reaction and activity. Unvisited areas remain accessible and the story
 // resumes at the exact joint, not by restarting a scene.
 export function neighbourhood(r,kind,save){
- const rule=rules[kind], permitted=new Set(Object.keys(names))
+ const rule=kind==='wander'?{...rules.wander,carry:r.step==='free'?'':r.carry==='full'?'full':r.carry==='empty'?'empty':''}:rules[kind], permitted=new Set(Object.keys(names))
  const done=new Set((save?.done||[]).filter(x=>Object.hasOwn(goals,x)))
  const visited=new Set((save?.visited||[]).filter(x=>permitted.has(x)))
  const attempts=save?.attempts&&typeof save.attempts==='object'?{...save.attempts}:{}
  let zone=permitted.has(save?.zone)?save.zone:rule.start
  let p,a,water=new Water(),xTarget=null,t=0,stepAt=0,sub='',subAt=0,map=false,menuCursor=0,menuGate=0
- let game=null,gameId='',pending='',balance=null,finish=false,scoreAt=0,scorePart=0
+ let game=null,world=null,gameId='',pending='',balance=null,finish=false,scoreAt=0,scorePart=0
+ const daily=[['second',8.2],['third',11.67],['retort',1.07],['cafe',12.78]]
+ function classic(){const [id,len]=daily[scorePart++%daily.length];r.audio.phrase?.(id);scoreAt=t+len+1.4}
  const sceneButtons=()=>links[zone].filter(x=>permitted.has(x)).map((z,i)=>button(z,names[z],165+i*202,449,190,48,19))
  const ready=()=>rule.required.every(x=>done.has(x))
- const active=()=>kind==='wander'?freeActivities[zone]:rule.required.find(x=>taskZone[x]===zone&&!done.has(x))||(!rule.required.includes(freeActivities[zone])&&!done.has(freeActivities[zone])?freeActivities[zone]:undefined)
+ const active=()=>kind==='wander'?(zone==='park'?'ball':undefined):rule.required.find(x=>taskZone[x]===zone&&!done.has(x))||(!rule.required.includes(freeActivities[zone])&&!done.has(freeActivities[zone])&&(rule.carry==='full'||freeActivities[zone]!=='balance')?freeActivities[zone]:undefined)
  const assets=r.assets
  function say(s){sub=s;subAt=t+3.5}
  function open(z,initial=false){
   zone=z;visited.add(z);water.reset();map=false;menuCursor=0;pending='';balance=null
   const s=spots[z],entry=z==='entry',room=z==='room'
   p=new Walker(zone==='gate'?700:zone==='room'?285:zone==='lane'?200:150,entry?456:430,entry?[210,395,850,497]:room?[85,335,862,506]:[65,350,900,458])
-  a=new Acting(1);r.audio.environment?.(z);r.audio.stopMusic(.15)
-  r.audio.phrase?.(z==='cafe'?'cafe':z==='park'?'runners':initial?'third':'errand');scoreAt=t+(z==='cafe'?13:z==='park'?7:initial?12:3)
+  a=new Acting(1);r.audio.environment?.(z);if(initial)classic()
   if(!initial){r.sound('door');say(names[z]+' · '+notes[z])}
  }
  open(zone,true)
@@ -251,10 +253,11 @@ export function neighbourhood(r,kind,save){
    balance={at:clamp(Number(state?.at)||0,0,7),holds:0,settled:0,age:0,route:[{x:740,y:420},{x:435,y:365},{x:135,y:442},{x:760,y:442},{x:400,y:367},{x:145,y:410},{x:700,y:380},{x:520,y:445}],drips:0}
    water.reset();say('沿地上的圓圈走，停步讓水面回穩。');return
   }
-  game=makeGame(id,state,r);r.audio.phrase?.(id==='story'?'cafe':id==='ball'?'runners':'train')
+  if(kind==='wander'&&id==='ball'&&hasStory(id)){world=storyInterlude(id,r,p,state);return}
+  game=makeGame(id,state,r)
  }
  function finishTask(id){
-  done.add(id);delete attempts[id];game=null;gameId='';balance=null;r.audio.phrase?.('winLap');scoreAt=t+3;r.sound('chuckle');say('完成：'+goals[id]);r.save()
+  done.add(id);delete attempts[id];game=null;world=null;gameId='';balance=null;r.audio.phrase?.('winLap');scoreAt=t+3;r.sound('chuckle');say('完成：'+goals[id]);r.save()
  }
  function interact(){
   const id=active()
@@ -263,6 +266,7 @@ export function neighbourhood(r,kind,save){
  }
  function headAction(){
   if(map){map=false;return}
+  if(world){world.answer();return}
   if(game){game.answer();return}
   if(balance){const q=balance.route[balance.at];if(q)p.target(q.x,q.y);return}
   if(pending){pending='';p.stop();return}
@@ -271,28 +275,29 @@ export function neighbourhood(r,kind,save){
  }
  const mapNodes={room:[190,200],entry:[319,200],gate:[448,200],lane:[577,200],alley:[706,200],estate:[706,278],market:[577,350],cafe:[448,350],works:[319,350],park:[190,350]}
  const mapBtns=()=>Object.entries(mapNodes).filter(([z])=>permitted.has(z)).map(([z,[x,y]])=>button(z,names[z],x-58,y-22,116,44,17))
- const endBtn=()=>button('finish',kind==='wander'?'回到客廳':'繼續故事',742,81,190,46,19)
+ const endBtn=()=>button('finish',kind==='wander'?(r.step==='free'?'回到客廳':'返回故事'):'繼續故事',742,81,190,46,19)
  const infoBtn=()=>button('map','街區地圖',28,81,154,46,19)
  const closeBtn=()=>button('close','返回散步',718,378,105,40,16)
  const skipBtn=()=>button('skip','稍後再玩',698,431,138,43,17)
  const mini={
   get p(){return p},get h(){return 135+(p.y-350)*.37},get progress(){return rule.required.length?rule.required.filter(x=>done.has(x)).length/rule.required.length:visited.size/permitted.size},
-  get label(){return map?'返回':game?game.label:balance?'下一點':active()?'互動':'看看'},
-  get isOuting(){return true},get inGame(){return !!game||!!balance},get task(){if(map)return '地圖：相鄰地點可通行';if(game)return game.task;if(balance)return '穩穩走到標記，停步等水面回穩';if(ready())return kind==='wander'?'自由散步，亦可回客廳':'到'+names[rule.finish]+'繼續故事，或先探索其他地方';return rule.required.filter(x=>!done.has(x)).map(x=>goals[x]).join('　／　')},
-  get sub(){return t<subAt?sub:''},
+  get label(){return map?'返回':world?world.label:game?game.label:balance?'下一點':active()?'互動':'看看'},
+  get isOuting(){return true},get inGame(){return !!game||!!world||!!balance},get storyEvent(){return world},get task(){if(map)return '地圖：相鄰地點可通行';if(world)return world.task;if(game)return game.task;if(balance)return '穩穩走到標記，停步等水面回穩';if(ready())return kind==='wander'?'自由散步，隨時返回原處':'到'+names[rule.finish]+'繼續故事，或先探索其他地方';return rule.required.filter(x=>!done.has(x)).map(x=>goals[x]).join('　／　')},
+  get sub(){return t<subAt?sub:world?.sub||''},
   get scoreKind(){return gameId||zone},
   get zone(){return zone},get canFinish(){return ready()},
-  save:()=>({zone,done:[...done],visited:[...visited],attempts,game:gameId,gameState:game?.state||(balance?{at:balance.at}:null)}),
+  save:()=>({zone,done:[...done],visited:[...visited],attempts,game:gameId,gameState:world?.state||game?.state||(balance?{at:balance.at}:null)}),
   answer:headAction,
   navigate(key){
-   if(key==='KeyF'&&!game&&!balance){map=!map;p.stop();return true}
-   if(key==='KeyQ'&&!game&&!balance&&!map){this.tap(820,100);return true}
-   if(key==='KeyX'&&(game||balance)){this.tap(760,450);return true}
+   if(key==='KeyF'&&!game&&!world&&!balance){map=!map;p.stop();return true}
+   if(key==='KeyQ'&&!game&&!world&&!balance&&!map){this.tap(820,100);return true}
+   if(key==='KeyX'&&(game||world||balance)){this.tap(760,450);return true}
    const num=/^Digit([1-3])$/.exec(key)
-   if(num&&!game&&!balance&&!map){const b=sceneButtons()[Number(num[1])-1];if(b)this.tap(b.x+10,b.y+10);return true}
+   if(num&&!game&&!world&&!balance&&!map){const b=sceneButtons()[Number(num[1])-1];if(b)this.tap(b.x+10,b.y+10);return true}
    return false
   },
   tap(x,y){
+   if(world){if(hit(skipBtn(),x,y)){attempts[gameId]=world.state;world=null;gameId='';say('已保留進度，稍後可以再來。');r.save();return}world.tap(x,y);return}
    if(game){if(hit(skipBtn(),x,y)){attempts[gameId]=game.state;game=null;gameId='';say('已保留小活動進度，稍後可以再來。');r.save();return}game.tap(x,y);return}
    if(balance){if(hit(skipBtn(),x,y)){attempts[gameId]={at:balance.at};balance=null;gameId='';say('已保留小活動進度，稍後可以再來。');r.save();return}p.target(x,y);return}
    if(map){
@@ -308,18 +313,20 @@ export function neighbourhood(r,kind,save){
    const b=sceneButtons().find(b=>hit(b,x,y));if(b){open(b.id);r.save();return}
    const s=spots[zone]
    if(Math.abs(x-s.x)<105&&Math.abs(y-(s.y-85))<130){p.target(s.x,s.y);pending='npc';return}
+   if(kind==='wander'&&y<320){say(notes[zone]);r.sound('click');return}
    p.target(x,y);pending=''
   },
   tick(dt,x=0,y=0){
    t+=dt;menuGate=Math.max(0,menuGate-dt)
    if(finish)return true
+   if(t>=scoreAt)classic()
    if(map){if(Math.abs(x)>.35&&menuGate<=0){const adj=links[zone].filter(z=>permitted.has(z));if(adj.length)open(adj[x<0?0:adj.length-1]);menuGate=.3}return false}
    if(game){game.tick(dt,x,y);if(game.done)finishTask(gameId);return false}
    const travel=p.tick(dt,x,y,rule.carry==='full'?205:330)
-   if(p.moving&&t>=scoreAt&&!balance){const tracks=['first','second','third'];r.audio.phrase?.(tracks[scorePart%3]);scoreAt=t+[9,10,13][scorePart%3];scorePart++}
    if(a.update(dt,p,travel,this.h,1)&&t-stepAt>.13){stepAt=t;r.sound(zone==='room'?'sock':'step')}
    if(manual(x,y))pending=''
    if(rule.carry==='full'||balance){const state=water.tick(dt,p,true);if(state==='spill'){say('水晃得太厲害，先停步。');p.stop();pending=''}else if(state==='drip')say('慢一點，保持盆內平衡。')}
+   if(world){if(world.tick(dt))finishTask(gameId);return false}
    if(balance){
     const q=balance.route[balance.at];balance.age+=dt
     if(q&&dist(p,q)<42&&p.speed<30&&water.danger<.35){
@@ -337,8 +344,9 @@ export function neighbourhood(r,kind,save){
    const s=spots[zone],h=this.h
    const people=[]
    if(s.npc)people.push([s.y,()=>{oval(g,s.x,s.y,35,9,'#44393633');neighbour(g,s.npc,s.x,s.y,s.npc==='dog'?88:s.npc==='vendor'?240:s.npc==='kazama'?155:211,t,{face:p.x<s.x?-1:1,react:dist(p,s)<100,talk:false})}])
-   people.push([p.y,()=>{oval(g,p.x,p.y,h*.30,9,'#44393633');drawKid(g,p,a,h,t,{shoes:zone!=='room'&&zone!=='entry',carry:balance?'full':rule.carry,mood:p.moving?'idle':'impish',look:p.x<s.x?1:-1,slosh:water.level,curd:water.curd,danger:water.danger})}])
+   people.push([p.y,()=>{oval(g,p.x,p.y,h*.30,9,'#44393633');drawKid(g,p,a,h,t,{shoes:zone!=='room'&&zone!=='entry',carry:balance?'full':rule.carry,mood:world?.stage==='reaction'?'smile':p.moving?'idle':'impish',look:p.x<s.x?1:-1,slosh:water.level,curd:water.curd,danger:water.danger})}])
    for(const [,paint] of people.sort((a,b)=>a[0]-b[0]))paint()
+   if(world){world.render(g);btn(g,skipBtn());return}
    if(balance){
     const q=balance.route[balance.at]
     if(q){oval(g,q.x,q.y,35,13,'#f5d277aa',ink);txt(g,String(balance.at+1),q.x,q.y-25,25,'center',dark,800)}
@@ -348,12 +356,12 @@ export function neighbourhood(r,kind,save){
    }
    if(game){g.fillStyle='#29282b53';g.fillRect(0,0,960,540);game.render(g);btn(g,skipBtn());return}
    btn(g,infoBtn());btn(g,endBtn(),ready()&&(zone===rule.finish||kind==='wander'),!ready())
-   box(g,206,73,508,64,paper,ink,13)
-   txt(g,names[zone]+'　·　'+rule.title,460,94,25,'center',dark,800)
+   box(g,315,73,330,41,paper,ink,13)
+   txt(g,names[zone],480,94,23,'center',dark,800)
    const action=active()
    const desc=action&&!done.has(action)?goals[action]:ready()?'可繼續故事，亦可自由探索':this.task
-   txt(g,desc.length>36?desc.slice(0,34)+'…':desc,460,120,17,'center','#685c4f',500)
-   if(action&&!done.has(action)){
+   if(kind!=='wander')txt(g,desc.length>36?desc.slice(0,34)+'…':desc,460,120,17,'center','#685c4f',500)
+   if(action&&!done.has(action)&&kind!=='wander'){
     const y=s.y-(s.npc==='dog'?112:s.npc?230:85)
     oval(g,s.x,y+Math.sin(t*6)*3,18,18,'#f5d372',ink);txt(g,'!',s.x,y+Math.sin(t*6)*3,24,'center',dark,800)
    }

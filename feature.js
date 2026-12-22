@@ -12,26 +12,26 @@ import {cafe} from './cafe12.js'
 import {bridgeRun} from './bridge12.js'
 import {park} from './park12.js'
 
-const expansions={chase:'outbound',lost:'return162',market:'market162',cafe:'cafe162',works:'works162',park:'park162'}
-const extended=(name)=>(r,s)=>neighbourhood(r,name,s)
-const games={...Object.fromEntries([...Object.values(expansions),'wander'].map(name=>[name,extended(name)])),doorstep,toys,run:chase,vendor,map:mapWalk,market,cafe,bridge:bridgeRun,park}
+const games={wander:(r,s)=>neighbourhood(r,'wander',s),doorstep,toys,run:chase,vendor,map:mapWalk,market,cafe,bridge:bridgeRun,park}
 // Reaching a place no longer forces a detour. Only sitting down actually
 // starts the café, and a completed handoff never opens the till again.
 const arrival={sprint:'run',next:'vendor',pay:'vendor',take:'vendor',turn:'map',
  dodge:'market',through:'market',sitting:'cafe',around:'bridge',plank:'bridge',path:'park',team:'park'}
-const leadIn={return162:'lost',run:'chase',market:'pumpkin',bridge:'works',park:'park'}
+const leadIn={run:'chase',market:'pumpkin',bridge:'works',park:'park'}
 const nextShot={comic:'errand',ask:'errand',leave:'chase',sprint:'stop',join:'queue',
  next:'lost',pay:'lost',take:'lost',turn:'kazama',market:'kazama',cafe:'works',
  sitting:'works',rested:'works',works:'works',around:'park',plank:'park',passed:'park',
  park:'park',team:'home',path:'home',gate:'home',indoor:'home',deliver:'grab',placed:'grab',decide:'grab'}
 const baseCues={errand:'errand',stop:'call',queue:'line',take:'take',lost:'lost',kazama:'kazama',cafe:'couple',home:'home',proud:'proud',grab:'grab'}
-export const activityNames={outbound:'追蹤小販',return162:'豆腐的回程',market162:'菜檔小插曲',cafe162:'茶座的笑話',works162:'路面有變',park162:'公園小挑戰',wander:'自由探索',doorstep:'小白的皮球',toys:'小車入庫',run:'追上單車',vendor:'豆腐小幫手',map:'迷路了',market:'南瓜大逃亡',cafe:'隔籬枱的秘密',bridge:'道路工程',park:'公園衝刺',home:'客廳大作戰'}
+export const activityNames={wander:'自由散步',doorstep:'小白的皮球',toys:'小車入庫',run:'追上單車',vendor:'豆腐小幫手',map:'迷路了',market:'南瓜大逃亡',cafe:'隔籬枱的秘密',bridge:'道路工程',park:'公園衝刺',home:'客廳大作戰'}
 export class Feature extends Episode{
  constructor(assets,audio,save=null,movie=null){
   super(assets,audio,save)
   this.films=movie;this.music=new ActionMusic(audio)
   this.mini=null;this.reel=null;this.eventId='';this.wired=true
   this.flags.plays??={}
+  this.flags.stageTimes??={}
+  this.dailyNext=this.t+.6;this.dailyPart=0
   if(!save){
    this.watch('horn',()=>{
     this.enter('comic',true)
@@ -41,7 +41,8 @@ export class Feature extends Episode{
    })
   }else{
    const old=this.flags.play?.id
-   if(old==='toys'&&['comic','ask'].includes(this.step))this.beginActivity('toys',this.flags.play.state)
+   if(old==='wander'&&!this.flags.trial&&!['placed','decide','photo'].includes(this.step))this.beginActivity('wander',this.flags.play.state)
+   else if(old==='toys'&&['comic','ask'].includes(this.step))this.beginActivity('toys',this.flags.play.state)
    else{
     if(old&&old!==this.arrivalId){delete this.flags.play;this.save()}
     if(this.step==='rested'&&this.flags.seat==='pass')this.spawn(754,419)
@@ -49,7 +50,7 @@ export class Feature extends Episode{
    }
   }
  }
- get arrivalId(){const e=expansions[this.step];if(!this.flags.trial&&e&&!this.flags.plays?.[e])return e;return (this.flags.trial||this.flags.play?.id==='doorstep')&&this.step==='gate'?'doorstep':arrival[this.step]}
+ get arrivalId(){return (this.flags.trial||this.flags.play?.id==='doorstep')&&this.step==='gate'?'doorstep':arrival[this.step]}
  get name(){return this.mini?activityNames[this.eventId]:this.step==='free'?'午後的客廳':super.name}
  get who(){
   if(this.callAt!=null&&this.step==='comic'&&this.t-this.callAt<(this.audio.language==='zh'?4.255:4.137))
@@ -86,14 +87,14 @@ export class Feature extends Episode{
  }
  watch(id,after,fallback){
   this.stopLine();this.audio.stopMusic()
-  this.music.clear();this.audio.environment?.('film')
+  this.music.clear();this.audio.environment?.('film');this.dailyNext=this.t+2
   this.reel={id,after,fallback,t:0}
   this.films?.show(id,this.audio.language)
  }
  finishFilm(failed=false){
   const q=this.reel
   if(!q)return
-  this.films?.stop();this.reel=null;this.audio.environment?.(this.place)
+  this.films?.stop();this.reel=null;this.audio.environment?.(this.place);this.dailyNext=this.t+.8
   this.axisBlock=this.axisHeld
   if(failed&&q.fallback){q.fallback();return}
   q.after()
@@ -104,7 +105,7 @@ export class Feature extends Episode{
   this.eventId=id;this.miniAge=0;this.lastSave=-1
   this.audio.environment?.(id==='vendor'||id==='map'?id:this.place)
   this.axisBlock=this.axisHeld;this.p.stop();this.selected=null
-  this.mini=games[id](this,prior)
+  this.mini=games[id](this,id==='wander'?(prior||{zone:this.place}):prior);this.dailyNext=this.t+.9
   this.save()
   this.prime(this.step)
  }
@@ -125,13 +126,9 @@ export class Feature extends Episode{
   this.music.clear();this.audio.environment?.(this.place)
   this.age=0;this.still=0;this.fadeAt=this.t
   switch(id){
-   case 'outbound':this.flags.road=this.flags.road||'main';this.enter('sprint',true);return
-   case 'return162':this.enter('turn',true);return
-   case 'market162':this.enter('market',true);return
-   case 'cafe162':this.enter('cafe',true);return
-   case 'works162':this.enter('works',true);return
-   case 'park162':this.enter('park',true);return
-   case 'wander':this.enter('free',true);return
+   case 'wander':
+    if(this.step==='free'){this.enter('free',true);return}
+    this.message('回到剛才的差事');this.save();return
    case 'vendor':
     this.flags.steps=3
     this.enter(this.flags.trial?'gate':'lost',true)
@@ -233,6 +230,22 @@ export class Feature extends Episode{
   super.tap(x,y)
  }
  tick(dt,x=0,y=0){
+  const before=this.elapsed,chapter=this.chapter
+  this.advanceMission(dt,x,y)
+  if(!this.flags.trial&&this.elapsed>before){
+   this.flags.stageTimes??={}
+   this.flags.stageTimes[chapter]=(this.flags.stageTimes[chapter]||0)+(this.elapsed-before)
+  }
+  // No background music over films, decisive actions, or the purpose-built
+  // chase/café/market/park cues. The original daily score fills calm play.
+  const dedicated=['run','market','cafe','park','wander'].includes(this.eventId)
+  if(!this.reel&&!this.cut&&!this.choice&&!dedicated&&!['opening','placed','decide','splash','hug','photo'].includes(this.step)&&this.t>=this.dailyNext){
+   const parts=[['second',8.2],['third',11.67],['retort',1.07],['cafe',12.78]]
+   const [part,len]=parts[this.dailyPart++%parts.length]
+   this.audio.phrase?.(part);this.dailyNext=this.t+len+2.0
+  }
+ }
+ advanceMission(dt,x=0,y=0){
   if(!this.mini&&!this.reel)return super.tick(dt,x,y)
   if(this.step!=='free')this.elapsed+=dt
   this.t+=dt

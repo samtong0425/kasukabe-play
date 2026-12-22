@@ -299,3 +299,5 @@ dialog p{margin:.45em 0;line-height:1.5;font-size:1em}
 .outing #action{z-index:3}
 .replays{flex-wrap:wrap;justify-content:center}
 @media(max-width:780px),(max-height:412px){#row #begin{font-size:1.1em;min-height:44px}#row #trial{font-size:.88em;padding:0 .6em}}
+
+#timings{color:#fff4d8;font-size:.9em;max-width:48em;text-align:center}#timings summary{cursor:pointer;font-weight:750}#timingRows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.2em 1.2em;padding:.6em .8em;background:#28222ddd;border-radius:.75em}#timingRows div{white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}
