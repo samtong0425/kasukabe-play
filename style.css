@@ -289,3 +289,13 @@ dialog p{margin:.45em 0;line-height:1.5;font-size:1em}
  #stage #choices.final div{gap:.63em}
  #credits .success{gap:.65em;padding:.4em .8em}
 }
+
+/* V16.2: full story is primary; outing canvas reserves its own controls. */
+#row #begin{background:#e39243;color:#fff9e6;text-shadow:0 1px 2px #69412b;font-size:1.35em;min-height:46px;padding:.35em 1.1em;border:2px solid #5c3e31;box-shadow:0 .16em #68402d,0 0 0 .11em #fffce8}
+#row #trial{background:#fff9dd;color:#342333;border:2px solid var(--ink);box-shadow:0 .16em #402639,0 0 0 .11em #fffce8;border-radius:2em;min-height:44px;font-size:.98em;height:2.7em;padding:0 .9em}
+#row #trial:before{display:none}
+.outing #notice{display:none}
+.outing #sub{bottom:1.4%;font-size:max(13px,1.04em);max-width:72%}
+.outing #action{z-index:3}
+.replays{flex-wrap:wrap;justify-content:center}
+@media(max-width:780px),(max-height:412px){#row #begin{font-size:1.1em;min-height:44px}#row #trial{font-size:.88em;padding:0 .6em}}

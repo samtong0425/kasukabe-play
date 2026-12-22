@@ -28,10 +28,10 @@ function trialPart(){
 }
 function ready(){
  const s=checkpoint(),sample=checkpoint(true)
- $('#fresh').hidden=!s?.flags.delivered
- label('#begin',s?(s.flags.delivered?'重看結局':'繼續故事'):'完整故事')
- label('#trial b',sample&&sample.flags.finishTime==null?'繼續試玩':'豆腐試玩')
- label('#help',sample&&sample.flags.finishTime==null?'試玩進度已保留　·　完整故事另行存檔':'從豆腐檔直接出發　·　試玩不會改動故事進度')
+ $('#fresh').hidden=!s
+ label('#begin',s?(s.flags.delivered?'重看結局':'繼續故事'):'開始豆腐篇')
+ label('#trial b',sample&&sample.flags.finishTime==null?'續玩短篇':'短篇')
+ label('#help','V16.2　完整豆腐篇 · 街區探索 · 雙結局｜推桿或點地面走動')
 }
 function episodeTime(){
  const sec=Math.floor(r.flags.finishTime??r.elapsed)
@@ -44,13 +44,14 @@ function chapterUI(){
  stage.classList.toggle('delivery',acting)
  $('#skip').hidden=!(ep&&(r.cut||r.reel||acting||['splash','hug'].includes(r.step)))
  $('#timer').hidden=ep
- objective.hidden=!ep||!!r.shot||acting
+ objective.hidden=!ep||!!r.shot||acting||!!r.mini?.isOuting
  credits.hidden=!ep||!r.ended
  choices.hidden=!ep||!r.choice
  stage.classList.toggle('question',!choices.hidden)
  stage.classList.toggle('completed',!credits.hidden)
  stage.classList.toggle('filming',ep&&(!!r.cut||!!r.reel||['splash','hug'].includes(r.step)))
  stage.classList.toggle('activity',ep&&!!r.mini)
+ stage.classList.toggle('outing',ep&&!!r.mini?.isOuting)
  stage.classList.toggle('map',ep&&r.eventId==='map')
  stage.classList.toggle('onfilm',ep&&!!r.reel)
  if(ep&&r.mini){
@@ -60,6 +61,7 @@ function chapterUI(){
  if(!ep)return
  label('#num',preview?tryLabels[trialPart()]:'豆腐篇')
  label('#allAgain',preview?'再試一次':'重新出發')
+ $('#wander').hidden=preview
  label('#objective b',preview&&!r.mini?'':r.name)
  objective.title=r.task
  if(r.choice){
@@ -96,7 +98,7 @@ function showMenu(){
  if(!r)return
  const ep=mode==='story'
  label('#goal',ep?r.task:'左邊是飯廳，正後方是走廊')
- label('#tip',ep&&r.choice?'點選答案，或推左、右再按「確認」。':ep&&r.mini?'用控制桿或直接點畫面。右下角按鈕會隨情況改變。':ep&&r.carry==='full'?'直路可以跑，轉彎前收慢，停步讓水面回穩。':'推控制桿或點地面移動，按右下角手掌互動。')
+ label('#tip',ep&&r.mini?.isOuting?'點街口換場景。鍵盤：1–3 去相鄰街道，F 地圖，Q 繼續，X 返回散步。':ep&&r.choice?'點選答案，或推左、右再按「確認」。':ep&&r.mini?'用控制桿或直接點畫面。右下角按鈕會隨情況改變。':ep&&r.carry==='full'?'直路可以跑，轉彎前收慢，停步讓水面回穩。':'推控制桿或點地面移動，按右下角手掌互動。')
  $('#progress').hidden=!ep
  $('#assist').hidden=!ep
  if(ep){
@@ -132,7 +134,7 @@ applyMusic()
 $('#music').onclick=()=>{
  musicOn=!musicOn;applyMusic()
  try{localStorage.setItem('kasukabe.score',musicOn?'on':'off')}catch{}
- label('#feedback',musicOn?'配樂會跟隨動作響起':'保留對白、環境聲及過場原聲')
+ label('#feedback',musicOn?'探索及原有故事段落會播放已內置配樂':'保留對白、環境聲及過場原聲')
 }
 const voiceBtns=Array.from(document.querySelectorAll('[data-voice]'))
 function sayNotice(msg,secs=1.8){message=msg;showUntil=r.t+secs}
@@ -367,6 +369,7 @@ theatre.onclick=()=>beginPlay('theatre')
 objective.onclick=()=>{r.noteAim();paint()}
 options.forEach((b,i)=>b.onclick=()=>{if(!hold&&r.choice){clearPad();r.pick(i);c.focus({preventScroll:true});paint()}})
 for(const b of tapes)b.onclick=()=>{if(!hold&&r.ended){lastCredit='';r.tape(b.dataset.tape);paint()}}
+$('#wander').onclick=()=>{if(hold||!r.ended||r.flags.trial)return;clearPad();lastCredit='';r.enter('free',true);r.beginActivity('wander');c.focus({preventScroll:true});paint()}
 $('#other').onclick=()=>{clearPad();lastCredit='';r.enter('placed',true);paint()}
 $('#explore').onclick=()=>{
  if(hold||!r.ended)return
@@ -509,12 +512,13 @@ window.onkeydown=e=>{
  }
  if(hold)return
  if(k==='KeyM'&&!e.repeat){setMute(!muted);return}
+ if(mode==='story'&&r.mini?.navigate?.(k)){e.preventDefault();if(!e.repeat)paint();return}
  if(mode==='story'&&r.choice&&['Digit1','Digit2'].includes(k)&&!e.repeat){clearPad();r.pick(k==='Digit1'?0:1);return}
  if(k==='KeyR'&&!e.repeat){if(mode==='theatre')beginPlay('theatre');else pause();return}
  if(/^Arrow|^Key[WASD]$/.test(k)){
   e.preventDefault()
   if(e.repeat)return
-  if(r.title){startTrial();return}
+  if(r.title){start();return}
   advance();held.add(k)
  }else if(['Enter','Space','KeyE'].includes(k)){
   e.preventDefault()

@@ -40,7 +40,7 @@ export const beats={
  splash:[8,'room','豆腐飛起來了'],
  hug:[8,'room','兩隻手都忙着'],
  photo:[8,'room','買豆腐呀！'],
- free:[8,'room','點物件探索，點積木玩小車，按「相簿」重看結局']
+ free:[8,'room','點趟門出外探索，或在客廳重看相簿']
 }
 export const decisions={
  fork:[['main','沿大路追','看清單車轉彎'],['alley','抄近路','認住黃衫露台']],
@@ -121,7 +121,7 @@ export function targets(r){
  case 'indoor':return [mark('indoors','除鞋',286,412,288,453,163,95)]
  case 'deliver':return [desk('deliver','放低盆'),r.room.cookieTarget].filter(Boolean)
  case 'free':return [mark('album','相簿',440,383,351,375,56,33),r.room.cookieTarget,
-   mark('toy','玩小車',707,449,676,478,48,33),mark('baby','逗小葵',534,438,527,512,59,65)].filter(Boolean)
+   mark('toy','玩小車',707,449,676,478,48,33),!r.flags.trial&&mark('wander','出門探索',386,197,383,314,83,118),mark('baby','逗小葵',534,438,527,512,59,65)].filter(Boolean)
  default:return []
  }
 }
@@ -134,7 +134,7 @@ export function validSave(o){
  if(safeSteps.indexOf(o.step)>=safeSteps.indexOf('take')&&!o.flags.paid)return false
  return true
 }
-export const saveKey='kasukabe.246C.1',albumKey='kasukabe.246C.photos.1'
+export const saveKey='kasukabe.246C.162',albumKey='kasukabe.246C.photos.1'
 export function readLocal(key){
  try{return JSON.parse(localStorage.getItem(key))}catch{return null}
 }
