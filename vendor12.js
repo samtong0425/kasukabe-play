@@ -91,7 +91,9 @@ function seller(g,t,smile,look,talk,lean){
 }
 function arm(g,x,y,lean=0){
  const shoulder=718-lean,top=233+lean*.27
- const ex=clamp((x+shoulder)/2-55,386,624),ey=218+abs(x-540)*.146
+ // Keep the elbow on the same side of the counter as the shoulder.
+ const ex=lerp(shoulder,x,.46)-43*clamp((x-335)/305)
+ const ey=lerp(top,y,.43)+clamp(121-abs(x-shoulder)*.31,14,65)
  const pts=[[shoulder,top],[ex,ey],[x,y]]
  poly(g,pts,ink,42);poly(g,pts,flesh,37)
  at(g,shoulder,top,Math.atan2(ey-top,ex-shoulder))
@@ -133,6 +135,15 @@ function glint(g,x,y,t){
  line(g,d,'#fbb744',2.4)
  g.restore()
 }
+function pointToBasin(g,x,y,lean){
+ // A bent index finger points down to the rim instead of asking twice for money.
+ arm(g,x+31,y-12,lean)
+ at(g,x,y,.05)
+ line(g,'M39 -32L-4 -33Q-19 -34 -27 -17L-44 29Q-46 43 -32 40L-11 6Q-4 22 8 15Q23 22 29 9L43 3',flesh,2.6)
+ line(g,'M-10 6L-6 -6M8 15L13 0M28 9L29 -2',null,1.9,'#905643')
+ line(g,'M-22 -15Q-18 -25 -7 -20L10 -13Q14 -3 4 -2L-8 -5',flesh,2.1)
+ g.restore()
+}
 function palm(g,x,y,grip,lean){
  arm(g,x+36,y,lean)
  at(g,x,y,-.11)
@@ -154,9 +165,10 @@ function coin(g,x,y,w,turn){
  g.restore()
 }
 function pay(g,m,travel,hx,hy,withdraw){
- const hand=clamp(travel*1.15)
+ const hand=travel
  const x=lerp(315,hx,travel),y=lerp(388,hy-8,travel)-35*sin(PI*travel)
- const dx=lerp(315,hx-38,hand),dy=lerp(388,hy+34,hand)+185*ease((travel-.78)/.22)+150*withdraw
+ const dx=lerp(315,hx-29,hand)-50*withdraw
+ const dy=lerp(388,hy+4,hand)-35*sin(PI*hand)+34*ease((travel-.9)/.1)+300*withdraw
  // The fingers let go before the coin drops onto his palm.
  at(g,dx,dy,-.04+hand*.4)
  line(g,'M-48 36Q-47 -30 -25 -15L22 18Q42 28 7 78L-6 341L-149 334L-54 86Z',s.skin,2.6)
@@ -183,23 +195,33 @@ function draw(g,m){
  const leaving=['carry','step','walk','stop','done'].includes(stage)
  const loading=stage==='fill'
  const u=loading?a:leaving||stage==='take'?3.2:-1
- const reach=stage==='carry'?ease(a/.58):leaving?1:0
+ const reach=stage==='carry'?ease((a-.14)/.46):leaving?1:0
  const extend=stage==='basin'?move:m.basin?1:0
  const slide=ease((u-2.25)/.78)
+ // The hands first lift the load, dip under its weight, then settle.
+ const dipTime=stage==='carry'?max(0,a-.44):0
+ const sag=42*Math.exp(-6*dipTime)*sin(dipTime*13)
  const x=lerp(602,534,extend)-35*slide-16*reach+m.offset
  const y=lerp(412+2*sin(t*2),342,extend)-22*sin(PI*extend)+27*slide+31*reach+
-  (stage==='carry'?19*Math.exp(-5*max(0,a-.5))*sin(max(0,a-.5)*15):0)
+  sag-24*sin(reach*PI)+(stage==='walk'?6*sin(a*15):0)
  const k=.96-.18*extend+.09*slide+.14*reach
  const serving=u>=0&&u<2.26
  const pulling=stage==='coin'?sin(PI*ease((a-.47)/.29)):0
+ const waiting=stage==='offer'?ease(a/.27):moving?1-ease(a/.32):0
+ // The seller catches the far lip as the child lets go, then reopens his
+ // palm when the payment is missing. No hand passes through the bowl.
+ const catchLip=stage==='basin'?ease((a-.07)/.35)*(1-ease((a-.49)/.28)):0
+ const point=waiting*Number(m.paid&&!m.basin)
+ const ask=waiting*Number(!m.paid&&m.basin)
  const push=slide*(1-reach)
  const ready=loading?ease((u-2.26)/.13)*(1-slide):0
- const px=526+pulling*95+push*101+reach*189+ready*106,py=227+4*sin(3*t)-pulling*33+push*97+reach*52+ready*72
+ const px=526+pulling*95+push*101+reach*189+ready*106+108*point-97*ask+60*catchLip
+ const py=227+4*sin(3*t)-pulling*33+push*97+reach*52+ready*72+(33+9*sin(a*6))*point+43*ask+61*catchLip
  const spoon=ease((u-.34)/1.18),dip=ease((u-1.41)/.58),withdraw=ease((u-1.95)/.38)
- const sx=132+spoon*403+withdraw*76,sy=303-72*sin(PI*spoon)-84*spoon+112*dip-41*withdraw
- const lean=74*ease((u+.001)/.28)*(1-spoon)
+ const sx=132+spoon*403+withdraw*76,sy=303-118*sin(PI*spoon)-84*spoon+101*dip-41*withdraw
+ const lean=216*ease((u+.001)/.28)*(1-spoon)+30*ask+14*point+18*catchLip
  estate(g,m)
- seller(g,t,m.basin&&m.paid&&!serving,serving?-1:m.basin&&!m.paid?-.9:-.3,m.r.speaking?.('vendor'),lean)
+ seller(g,t,m.basin&&m.paid&&!serving,serving?-1:m.basin&&!m.paid?-1.1:point?-.7:-.3,m.r.speaking?.('vendor'),lean)
  counter(g,287)
  chest(g,m,u)
  // Fixed tap on the counter. The near stream crosses the far rim, with
@@ -224,7 +246,7 @@ function draw(g,m){
   line(g,'M-67 4L60 -7',null,1.9,'#83512a')
   at(g,h-sx,b-sy,.99,.85);hand(g);g.restore()
   if(u<1.95){
-   curd(g,0,-21,101,36,true)
+   if(u<1.29)curd(g,0,-21,101,36,true)
    for(let j=0;j<3;j++){
     const f=(u*2.3+j*.36)%1
     if(spoon<.98)oval(g,-40+33*j,8+65*f,2.5,4.5,'#b8f7ec',.05,'#489896',1.2)
@@ -232,16 +254,17 @@ function draw(g,m){
   }
   g.restore()
  }else{
-  palm(g,px,py,slide>.1||pulling>.5||ready>.1,lean)
+  if(point>.38)pointToBasin(g,px,py,lean)
+  else palm(g,px,py,slide>.1||pulling>.5||ready>.1||catchLip>.5,lean)
   if(stage==='coin'&&move===1&&a<.56)coin(g,px,py-9,44,-.42)
  }
  oval(g,x+7,412-10*extend+31*slide+30*reach,136*k,18*k,'#533a2440')
  at(g,x,y,m.water.level*.033,k)
- drawBasin(g,0,0,284,{full:u>=1.95,slosh:m.water.level,t})
+ drawBasin(g,0,0,284,{full:u>=1.95,slosh:m.water.level,curd:m.water.curd,danger:m.spray||0,t})
  if(u>=0&&u<1.95){
-  const f=ease((u-.24)/.89)
+  const f=ease((u-.39)/.88)
   g.save();g.beginPath();g.ellipse(0,-32,131,39,0,0,2*PI);g.clip()
-  oval(g,0,13-37*f,131,32,'#9ceade',0,'#448c8e',2)
+  g.globalAlpha=clamp(f*8);oval(g,0,13-37*f,131,32,'#9ceade',0,'#448c8e',2)
   for(let i=0;i<2;i++){
    const v=(t*2+i*.5)%1
    oval(g,-83,-1-20*f,10+43*v,4+9*v,null,0,'#e5fff1',2.8-1.8*v)
@@ -254,6 +277,23 @@ function draw(g,m){
  }
  if(leaving)littleGrip(g,-1,stage==='carry'?301*(1-ease(a/.24)):0)
  g.restore()
+ // Overlap the near edge of the basin as the tofu is lowered. Its bottom
+ // disappears under the surface only once it actually touches the water.
+ if(loading&&u>=1.29&&u<1.95){
+  at(g,sx,sy,.045*sin(t*5))
+  curd(g,0,-21,101,36,true)
+  g.restore()
+ }
+ if(loading&&u>=1.95&&u<2.54){
+  const age=(u-1.95)/.59
+  g.save();g.globalAlpha=1-age
+  for(const sign of [-1,1]){
+   const dx=x+sign*(49+48*age),dy=y-34+18*age-55*sin(age*PI)
+   oval(g,dx,dy,4,7,'#ccfff5',.54*sign,'#418887',1.5)
+   oval(g,dx+13*sign,dy+14,2,3,'#ccfff5')
+  }
+  g.restore()
+ }
  if(loading&&u>.14&&u<1.46){
   const flow=clamp((u-.14)/.29),tail=clamp((u-1.17)/.29)
   const spout=464,top=240,btm=y-17
@@ -264,28 +304,40 @@ function draw(g,m){
  if(!m.paid||stage==='coin'&&a<.71)pay(g,m,stage==='coin'?move:0,stage==='coin'&&a>.47?526:px,py,ease((a-.47)/.24)*(stage==='coin'?1:0))
  if(stage==='offer'){
   if(!m.paid)glint(g,315,327,t)
-  if(!m.basin)glint(g,602,308,t+.31)
+  if(!m.basin&&!m.paid)glint(g,602,308,t+.31)
   if(m.basin&&!m.paid&&a<1.1){
    at(g,727,147)
    line(g,'M-4 -11L-17 -29M-14 3L-37 -6M-13 14L-31 25',null,4,'#fff6c5')
    g.restore()
   }
- }else if(stage==='take')glint(g,x,y-103,t)
+ }else if(stage==='take'){
+  // Direct attention to both actual grips, not the tofu in the middle.
+  for(const side of [-1,1])glint(g,x+side*105,y-84,t)
+ }
 }
 
 class Order{
  constructor(r,saved){
   this.r=r;this.t=0;this.age=0;this.offset=0;this.velocity=0;this.held=false
   this.water=new Water()
-  const s=saved?.version===15?saved:null
+  const s=saved?.version===15||saved?.version===16?saved:null
   this.paid=!!(r.flags.paid||s?.paid||r.step==='take')
   this.basin=!!(s?.basin||r.step==='pay'||r.step==='take')
   if(this.paid)r.flags.paid=true
   this.stage=this.paid&&this.basin?(s?.stopped?'done':s?.held?'step':s?.filled?'take':'fill'):'offer'
-  if(this.stage==='fill'&&(s||saved?.phase>=2))this.stage='take'
+  // Both items can have been committed before the pour was shown. Replay
+  // only that non-interactive motion, never a finished payment.
+  if(this.stage==='fill'){
+   if(!s&&saved?.phase>=2)this.stage='take'
+   else if(Number.isFinite(s?.pourAt))this.age=clamp(s.pourAt,0,3.05)
+  }
   if(!saved&&!this.paid&&!this.basin)r.cue('welcome')
  }
- save(){return {version:15,paid:this.paid,basin:this.basin,filled:this.progress>=.62,held:this.progress>=.74,stopped:this.progress>=.90}}
+ save(){
+  // This extends the V15 save without breaking backward compatibility.
+  return {version:15,paid:this.paid,basin:this.basin,filled:this.progress>=.62,
+   pourAt:this.stage==='fill'?this.age:0,held:this.progress>=.74,stopped:this.progress>=.90}
+ }
  get progress(){
   if(this.stage==='done')return 1
   if(this.stage==='stop')return .9+.1*clamp(this.age/.76)
@@ -301,23 +353,33 @@ class Order{
   return this.stage==='step'?'起步':this.stage==='walk'?'收步':this.stage==='stop'?'企穩':'接穩'
  }
  get task(){
-  if(this.stage==='offer')return this.basin?'還欠一百日圓，點硬幣':this.paid?'把空盆遞給小販':'點硬幣或藍盆，先遞哪一樣？'
+  if(this.stage==='offer'){
+   if(this.basin)return '還欠一百日圓，點硬幣'
+   if(this.paid)return '錢收好了，再遞空盆'
+   return this.age<3.5?'先遞硬幣，還是空盆？':'點物件，或按 ← 遞錢、→ 遞盆'
+  }
   if(this.stage==='coin'||this.stage==='basin')return this.stage==='coin'?'一百日圓，剛剛好':'把空盆放在檔口'
   if(this.stage==='fill')return '看着豆腐滑進盆裏'
-  if(this.stage==='take')return '點一下盆沿，雙手接穩'
+  if(this.stage==='take')return '點盆沿，雙手接穩'
   if(this.stage==='step')return '輕推再鬆手，或點一下試走'
   if(this.stage==='carry')return '原來盛了水這麼重'
-  if(this.stage==='walk')return '鬆手停步，留意盆裏的水'
-  return '腳停了，水還會向前晃'
+  if(this.stage==='walk')return this.automatic?'再點一下，提早收步':'鬆手停步，留意盆裏的水'
+  return this.gentle?'輕輕收步，水也穩了':'腳停了，水還會向前晃'
  }
  get sub(){
   const v=this.r.speech
   if(v?.text&&v.subEnd>this.r.t)return v.text
-  if(this.stage==='offer'&&this.basin&&!this.paid&&this.age<2.3)return '咦，原來唔可以用個盆換豆腐？'
+  if(this.stage==='offer'&&this.age<2.3){
+   if(this.basin&&!this.paid)return '咦，原來唔可以用個盆換豆腐？'
+   if(this.paid&&!this.basin)return '差啲要用隻手裝豆腐添！'
+  }
   if(this.stage==='step'&&this.age<1.7)return '豆腐呀，你唔好心急過我啦！'
   return ''
  }
- get target(){return this.stage==='offer'&&!this.paid?[315,390]:this.stage==='offer'?[602,405]:[499,350]}
+ get target(){
+  if(this.stage==='offer')return this.paid?[602,405]:[315,390]
+  return [499,350]
+ }
  get point(){
   if(this.stage==='offer'&&!this.paid)return [420,390]
   return ['offer','take','step'].includes(this.stage)?[444,390]:this.target
@@ -325,7 +387,7 @@ class Order{
  get phase(){return this.stage==='offer'?0:1}
  setStage(stage){this.stage=stage;this.age=0}
  offer(item){
-  if(this.stage!==item&&['coin','basin'].includes(this.stage)&&this.age>.5){
+  if(this.stage!==item&&['coin','basin'].includes(this.stage)&&this.age>.16){
    this.next=item
    return
   }
@@ -342,22 +404,27 @@ class Order{
   this.setStage('walk');this.r.sound('step')
  }
  answer(){
-  if(this.stage==='offer'||this.stage==='coin'||this.stage==='basin')this.offer(this.paid?'basin':'coin')
+  if(this.stage==='offer')this.offer(this.paid?'basin':'coin')
+  else if(this.stage==='coin'||this.stage==='basin')this.offer(this.stage==='coin'?'basin':'coin')
   else if(this.stage==='take')this.take()
   else if(this.stage==='step')this.walk()
+  else if(this.stage==='walk'&&this.age>.08)this.brake=true
  }
  tap(x,y){
   if(!Number.isFinite(x)||!Number.isFinite(y))return
   if(['offer','coin','basin'].includes(this.stage)){
-   if(hypot(x-315,y-390)<95)this.offer('coin')
-   else if(abs(x-602)<165&&abs(y-404)<111)this.offer('basin')
+   if(!this.paid&&(hypot(x-315,y-390)<101||(x<198&&y>146&&y<256)))this.offer('coin')
+   else if(!this.basin&&abs(x-602)<165&&y>=243&&y<510)this.offer('basin')
+   else if(this.basin&&!this.paid&&hypot(x-429,y-270)<76)this.offer('coin')
    else if(hypot(x-526,y-227)<88)this.answer()
   }else if(this.stage==='take'&&abs(x-499)<170&&abs(y-350)<118)this.take()
   else if(this.stage==='step')this.walk(x<462?-1:1)
+  else if(this.stage==='walk'&&this.age>.08)this.brake=true
  }
  tick(dt,x=0,y=0){
   if(!(dt>0)||!Number.isFinite(dt))return false
   if(this.stage==='done')return true
+  this.spray=max(0,(this.spray||0)-dt*1.7)
   const held=hypot(x,y)>.22,fresh=held&&!this.held
   this.held=held
   if(fresh){
@@ -385,16 +452,20 @@ class Order{
    if(hits(1.99))this.r.cue('take')
    if(hits(3.05)){this.setStage('take');this.r.save?.()}
   }else if(this.stage==='carry'){
-   if(hits(.5)){this.water.impulse(-9,2);this.r.cue('place')}
+   if(hits(.46)){this.water.impulse(-9,2);this.r.cue('place')}
    if(hits(.85)){this.setStage('step');this.r.save?.()}
   }else if(this.stage==='walk'){
-   const rate=this.automatic?1:clamp(hypot(x,y))
-   const moving=this.automatic?this.age<.36:held&&this.age<.67
+   const rate=this.automatic?clamp(this.age/.27,.2,1):clamp(hypot(x,y))
+   const moving=!this.brake&&(this.automatic?this.age<.49:held&&this.age<.78)
+   // Make a real reversal possible on the first safe step. Preserve the
+   // spring's previous velocity so the wave continues across the bowl.
+   if(!this.automatic&&abs(x)>.2)this.walkSign=Math.sign(x)
    this.velocity=moving?this.walkSign*rate*400:0
    this.offset+=this.velocity*.37*dt
    if(!moving){
     this.r.sound('step');this.setStage('stop')
-    if(rate>.7||abs(this.water.prevX)>.54)this.r.cue('drip')
+    this.gentle=abs(this.water.prevX)<=.54&&abs(this.water.level)<.45
+    if(!this.gentle){this.r.cue('drip');this.spray=1}
    }
   }else if(this.stage==='stop'&&hits(.76)){
    this.setStage('done');return true

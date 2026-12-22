@@ -1,3 +1,4 @@
+import {doorstep} from './doorstep16.js'
 import {ActionMusic} from './soundtrack.js'
 import {Episode} from './episode.js'
 import {shots} from './shotsC.js'
@@ -10,7 +11,7 @@ import {cafe} from './cafe12.js'
 import {bridgeRun} from './bridge12.js'
 import {park} from './park12.js'
 
-const games={toys,run:chase,vendor,map:mapWalk,market,cafe,bridge:bridgeRun,park}
+const games={doorstep,toys,run:chase,vendor,map:mapWalk,market,cafe,bridge:bridgeRun,park}
 // Reaching a place no longer forces a detour. Only sitting down actually
 // starts the café, and a completed handoff never opens the till again.
 const arrival={sprint:'run',next:'vendor',pay:'vendor',take:'vendor',turn:'map',
@@ -19,9 +20,9 @@ const leadIn={run:'chase',market:'pumpkin',bridge:'works',park:'park'}
 const nextShot={comic:'errand',ask:'errand',leave:'chase',sprint:'stop',join:'queue',
  next:'lost',pay:'lost',take:'lost',turn:'kazama',market:'kazama',cafe:'works',
  sitting:'works',rested:'works',works:'works',around:'park',plank:'park',passed:'park',
- park:'park',team:'home',path:'home',gate:'home',indoor:'home',deliver:'proud',placed:'grab',decide:'grab'}
+ park:'park',team:'home',path:'home',gate:'home',indoor:'home',deliver:'grab',placed:'grab',decide:'grab'}
 const baseCues={errand:'errand',stop:'call',queue:'line',take:'take',lost:'lost',kazama:'kazama',cafe:'couple',home:'home',proud:'proud',grab:'grab'}
-export const activityNames={toys:'小車入庫',run:'追上單車',vendor:'豆腐小幫手',map:'迷路了',market:'南瓜大逃亡',cafe:'隔籬枱的秘密',bridge:'道路工程',park:'公園衝刺',home:'客廳大作戰'}
+export const activityNames={doorstep:'小白的皮球',toys:'小車入庫',run:'追上單車',vendor:'豆腐小幫手',map:'迷路了',market:'南瓜大逃亡',cafe:'隔籬枱的秘密',bridge:'道路工程',park:'公園衝刺',home:'客廳大作戰'}
 export class Feature extends Episode{
  constructor(assets,audio,save=null,movie=null){
   super(assets,audio,save)
@@ -39,12 +40,13 @@ export class Feature extends Episode{
    const old=this.flags.play?.id
    if(old==='toys'&&['comic','ask'].includes(this.step))this.beginActivity('toys',this.flags.play.state)
    else{
-    if(old&&old!==arrival[this.step]){delete this.flags.play;this.save()}
+    if(old&&old!==this.arrivalId){delete this.flags.play;this.save()}
     if(this.step==='rested'&&this.flags.seat==='pass')this.spawn(754,419)
     this.onArrival(true)
    }
   }
  }
+ get arrivalId(){return (this.flags.trial||this.flags.play?.id==='doorstep')&&this.step==='gate'?'doorstep':arrival[this.step]}
  get name(){return this.mini?activityNames[this.eventId]:this.step==='free'?'午後的客廳':super.name}
  get who(){
   if(this.callAt!=null&&this.step==='comic'&&this.t-this.callAt<(this.audio.language==='zh'?4.255:4.137))
@@ -53,10 +55,14 @@ export class Feature extends Episode{
  }
  stopLine(){this.callAt=null;super.stopLine()}
  speaking(kind){return kind==='mom'&&this.who?.[0]===1?this.audio.mouth||0:super.speaking(kind)}
- get nearest(){return this.mini?['',this.mini.label]:this.reel?['','接手']:super.nearest}
+ get nearest(){
+  if(!this.reel&&!this.mini&&this.step==='gate'&&this.p.x<238&&!this.flags.plays.doorstep)return ['','傳波']
+  return this.mini?['',this.mini.label]:this.reel?['','接手']:super.nearest
+ }
  get task(){return this.mini?.task||super.task}
  get hint(){
   if(this.reel)return this.films?.prompt||''
+  if(!this.mini&&this.step==='gate'&&!this.flags.plays.doorstep&&this.still>2.7)return '點門口回家，或點小白玩傳球'
   return this.mini?this.mini.task:super.hint
  }
  get text(){
@@ -72,7 +78,7 @@ export class Feature extends Episode{
  get shot(){return this.reel||(!this.mini&&super.shot)}
  get plate(){return this.mini?activityNames[this.eventId]:super.plate}
  prime(step){
-  const key=nextShot[step]
+  const key=this.flags.trial&&step==='next'?'home':nextShot[step]
   if(key&&!this.reel)this.films?.prime(key,this.audio.language)
  }
  watch(id,after,fallback){
@@ -118,7 +124,10 @@ export class Feature extends Episode{
   switch(id){
    case 'vendor':
     this.flags.steps=3
-    this.enter('lost',true)
+    this.enter(this.flags.trial?'gate':'lost',true)
+    return
+   case 'doorstep':
+    this.cue('door');this.enter('indoor',true)
     return
    case 'map':
     this.enter('backstreet',true);this.line('認得喇！頭先就係喺呢度轉彎。')
@@ -146,7 +155,7 @@ export class Feature extends Episode{
   if(this.wired)this.onArrival(resumed)
  }
  onArrival(resumed=false){
-  const eventId=arrival[this.step]
+  const eventId=this.arrivalId
   if(eventId&&!this.flags.plays[eventId]){
    const prev=this.flags.play?.id===eventId?this.flags.play.state:null
    const start=()=>this.beginActivity(eventId,prev)
@@ -160,9 +169,6 @@ export class Feature extends Episode{
   }
   if(!resumed&&this.step==='lost'){
    this.watch('lost',()=>this.prime('turn'),()=>super.cue('lost'));return
-  }
-  if(!resumed&&this.step==='placed'){
-   this.watch('proud',()=>this.prime('placed'),()=>this.cue('proud'));return
   }
   if(this.step==='splash'){
    this.watch('grab',()=>this.enter('photo'),()=>this.cue('grab'));return
@@ -185,6 +191,7 @@ export class Feature extends Episode{
  }
  act(id){
   if(this.mini||this.reel)return
+  if(id==='passBall'&&this.step==='gate'&&!this.flags.plays.doorstep){this.beginActivity('doorstep');return}
   if(id==='toy'){
    this.room.endCookie?.('toy');this.flags.book=true;this.beginActivity('toys');return
   }
@@ -198,10 +205,14 @@ export class Feature extends Episode{
  answer(){
   if(this.reel)return this.finishFilm()
   if(this.mini){this.mini.answer();return}
+  if(this.step==='gate'&&this.p.x<238&&!this.flags.plays.doorstep){this.act('passBall');return}
   super.answer()
  }
  tap(x,y){
   if(this.reel)return this.finishFilm()
+  if(!this.mini&&this.step==='gate'&&!this.flags.plays.doorstep&&Math.hypot(x-149-26*Math.sin(this.t*1.8),y-299)<85){
+   this.act('passBall');return
+  }
   if(this.mini){
    if(this.eventId==='toys'&&x>=759&&x<=952&&y>=77&&y<=146){
     this.complete();this.line('啲積木留返陣間先砌。');return

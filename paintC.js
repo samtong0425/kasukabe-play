@@ -1,3 +1,4 @@
+import {renderLanding} from './delivery16.js'
 import {drawKid,Acting} from './shin.js'
 import {drawBasin,drawComic} from './basin.js'
 import {drawTable} from './table.js'
@@ -259,16 +260,14 @@ export function renderMoment(g,r){
   if(f>.48&&f<.63)rays(g,597,349,.5)
   break
  }
- case 'book':case 'landing':{
-  const full=id==='landing',slide=smooth((f-.11)/.66)
+ case 'landing':renderLanding(g,r,t);break
+ case 'book':{
+  const slide=smooth((f-.11)/.66)
   vignette(g,405,308,1.92);base(g,r,'bg')
   closeKid(g,r,343+10*sin(slide*PI),376,162,1,{gesture:slide>.8?'boast':'point',mood:slide>.86?'impish':'idle',tilt:.09*sin(slide*PI)})
-  drawTable(g,time,{extras:!full,withoutTea:full})
-  const x=373+(full?67:-2)*slide,y=314+(full?69:68)*slide-11*sin(slide*PI)
-  if(full){
-   if(slide>.75)shadow(g,440,403,55*slide)
-   drawBasin(g,x,y,86+29*slide,{full:true,t,slosh:.21*sin(t*14)*(1-slide*.7)})
-  }else drawComic(g,x,y,62)
+  drawTable(g,time,{extras:true})
+  const x=373-2*slide,y=314+68*slide-11*sin(slide*PI)
+  drawComic(g,x,y,62)
   if(slide>.98&&f<.91)rays(g,x+39,y-26,.6)
   break
  }

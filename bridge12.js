@@ -11,6 +11,11 @@ const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const mid=411
 const finite=(v,fallback=0)=>Number.isFinite(v)?v:fallback
 const between=(v,lo,hi)=>v>=lo&&v<=hi
+// Use one gate for the prompt, input and pose. A tap can protect the bowl
+// before this window, but it should never ask for an impossible release.
+const openAt=.55,closeAt=1.24,landAt=1.69
+const canLift=c=>c?.idx===1&&!c.landed&&between(c.age,openAt,closeAt)
+const timed=c=>c?.method==='lift'||c?.method==='release'
 const lift=(age,start,duration)=>between(age,start,start+duration)?sin(PI*(age-start)/duration)**2:0
 function boardOffset(c,x){
  if(!c||c.age<0)return 0
@@ -25,7 +30,7 @@ export function bridgeRun(r,saved={}){
  const length=timber?2250:1610
  const stages=(timber?[[590,218],[1500,287]]:[[784,178]]).map(([x,w],idx)=>({
   x,w,idx,y:mid,entry:x-w,end:x+w,kind:timber?'full':'lady',
-  age:-1,clear:false,called:false,side:0,startY:mid,opened:-1,braced:false,releaseAt:-1,catch:false,landed:false
+  age:-1,clear:false,called:false,side:0,startY:mid,opened:-1,braced:false,releaseAt:-1,method:'',catch:false,landed:false
  }))
  const compatible=saved?.plank===timber&&Number.isInteger(saved.index)
  const modern=compatible&&saved.v===15
@@ -45,6 +50,7 @@ export function bridgeRun(r,saved={}){
   c.clear=!!saved.clear
   c.braced=!!saved.braced
   c.releaseAt=finite(saved.releaseAt,-1)
+  if(c.releaseAt>=0)c.method=['lift','release','stop'].includes(saved.method)?saved.method:''
   c.opened=finite(saved.opened,-1)
   c.catch=!!saved.caught
   c.landed=!!saved.landed
@@ -58,12 +64,18 @@ export function bridgeRun(r,saved={}){
   get held(){return !!this.current?.braced},
   get near(){return !!this.current&&this.current.entry-p.x<(timber?315:345)},
   get sub(){return this.t<this.tipEnd?this.tip:''},
+  get canRelease(){
+   return canLift(this.current)&&this.press>=0&&this.t-this.press>.14&&this.current.braced
+  },
   get label(){
    const c=this.current
    if(!c||!this.near)return '向前'
    if(!timber)return c.clear?'行過':c.called?'你先行':'借過'
-   if(c.idx===1&&!c.landed&&between(c.age,.55,1.24))return '托起'
-   return this.held||c.landed||c.idx&&c.age>1.24?'向前':'扶穩'
+   if(c.landed||c.releaseAt>=0||c.idx&&c.age>closeAt)return '向前'
+   if(this.canRelease)return '鬆手'
+   if(canLift(c))return '托起'
+   if(c.idx&&this.press>=0)return '按住'
+   return this.held?'向前':'扶穩'
   },
   get task(){
    const c=this.current
@@ -74,16 +86,24 @@ export function bridgeRun(r,saved={}){
     if(c.age>=0)return c.side>0?'停一停，或從上面過':'停一停，或從下面過'
     return '按「借過」，或走近讓街坊先行'
    }
-   if(c.landed||c.idx&&c.age>1.24)return '繼續向右走'
-   if(c.idx&&between(c.age,.21,1.24))return '板尾回彈，鬆手接水！'
+   if(c.landed)return '繼續向右走'
+   if(c.idx){
+    if(c.releaseAt>=0)return c.method==='stop'?'腳步穩了，向右走':'托穩了，看着水珠'
+    if(c.age>closeAt)return '留意水珠的落點'
+    if(this.canRelease)return '現在鬆手接水！'
+    if(canLift(c))return '按「托起」或停步接水'
+    if(this.press>=0)return '先按住，等板尾回彈'
+    if(c.braced)return '已扶穩，留意板尾'
+    return '板尾會彈，按「扶穩」或停步'
+   }
    if(c.braced)return '雙手托穩，向右走'
-   return c.idx?'貨車來了，按「扶穩」或放慢腳步':'鬆桿讓木板回穩，或按「扶穩」'
+   return '鬆桿讓木板回穩，或按「扶穩」'
   },
   save(){
    const c=this.current
    return {v:15,index:this.index,plank:timber,x:p.x,y:p.y,age:c?.age,side:c?.side,startY:c?.startY,
     called:c?.called,clear:c?.clear,braced:c?.braced,releaseAt:c?.releaseAt,opened:c?.opened,
-    caught:c?.catch,landed:c?.landed}
+    caught:c?.catch,landed:c?.landed,method:c?.method}
   },
   say(line,d=1.52){this.tip=line;this.tipEnd=this.t+d},
   tap(x,y){
@@ -104,18 +124,20 @@ export function bridgeRun(r,saved={}){
     if(!c.called&&!c.clear){
      c.called=true;this.say('唔該，借借！',1.18);r.sound('cloth')
     }else if(c.age>=.46&&!c.clear)this.open(c)
-   }else if(!c.landed&&(!c.idx||c.age<1.24)){
+   }else if(!c.landed&&c.releaseAt<0&&(!c.idx||c.age<=closeAt)){
     if(!c.braced){
      c.braced=true;water.u*=.38;water.v*=.38;r.sound('cloth')
     }
-    if(c.idx&&between(c.age,.55,1.24))c.releaseAt=c.age
+    if(canLift(c)){c.releaseAt=c.age;c.method='lift'}
     this.press=this.t
    }
    this.goal={x:c.end+73,y:p.y}
   },
   release(cancel=false){
    const c=this.current
-   if(!cancel&&timber&&c?.idx===1&&c.braced&&!c.landed&&this.press>=0&&this.t-this.press>.14&&between(c.age,.55,1.24))c.releaseAt=c.age
+   if(!cancel&&timber&&this.canRelease&&c.releaseAt<0){
+    c.releaseAt=c.age;c.method='release'
+   }
    this.press=-1
   },
   open(c){
@@ -193,14 +215,16 @@ export function bridgeRun(r,saved={}){
      }else{
       if(a<.48&&c.age>=.48){water.impulse(c.braced?-1.8:-4.6);r.sound('wooden')}
       if(a<.9&&c.age>=.9)water.impulse(c.braced?2.35:6.1)
-      if(between(c.age,.49,1.24)&&abs(x)<.25&&abs(vx)<72)c.releaseAt=c.age
-      if(!c.landed&&a<1.24&&c.age>=1.24)c.catch=c.releaseAt>=0||c.braced
-      if(!c.landed&&c.age>=1.69){
+      if(c.releaseAt<0&&between(c.age,.49,closeAt)&&abs(x)<.25&&abs(vx)<72){
+       c.releaseAt=c.age;c.method='stop'
+      }
+      if(!c.landed&&c.age>=closeAt)c.catch=c.releaseAt>=0||c.braced
+      if(!c.landed&&c.age>=landAt){
        c.landed=true
        r.cue('drip')
        if(c.catch){
-        water.impulse(-2.8)
-        this.say(c.releaseAt>=0?'睇到冇？一滴都冇少！':'嘿，接住咗！')
+        water.impulse(timed(c)?-1.7:-2.8)
+        this.say(timed(c)?'睇到冇？一滴都冇少！':c.method==='stop'?'企穩就接得住！':'好彩一早扶穩咗！')
        }else{
         this.say('右腳飲咗一啖。')
         this.heel=.43
@@ -218,8 +242,9 @@ export function bridgeRun(r,saved={}){
    }
    // One physical pose family throughout the tracking shot, even through
    // the old 184 px/s cutoff. The arms absorb the stop before the water.
-   const grab=!!(timber&&c?.idx&&between(c.age,1.04,1.59)&&c.releaseAt>=0)
-   this.grip+=( (grab?.96:this.held&&!c.landed?.48:0)-this.grip)*(1-Math.exp(-dt*12))
+   const grab=!!(timber&&c?.idx&&c.releaseAt>=0&&!c.landed)
+   const gripTarget=grab?(timed(c)?.97:.7):this.held&&!c.landed?.48:0
+   this.grip+=(gripTarget-this.grip)*(1-Math.exp(-dt*(grab?17:10)))
    this.strain+=(clamp(p.speed/300)-this.strain)*(1-Math.exp(-dt*7.2))
    this.shock=timber?boardOffset(c,nx):0
    this.heel=max(0,this.heel-dt)
@@ -443,14 +468,36 @@ function passer(g,m,c){
 function drop(g,m,c){
  // The droplet starts and ends at the projected rim, independently of the
  // frame rate. With no brace the last part of the trajectory hits a shoe.
- const t=c.age
- if(t<.92||t>=1.69)return
- const k=clamp((t-.92)/.77),p=m.p,h=139+(p.y-331)*.25
- const misses=c.age>=1.24?!c.catch:c.releaseAt<0&&!c.braced
- const down=misses?smooth((k-.68)/.32):0
+ const t=c.age,p=m.p,h=139+(p.y-331)*.25
+ if(t<openAt||t>landAt+.34)return
  const rim=267+h*(.405+.11*m.strain-.028*m.grip)
+ const lip=p.y+m.shock-h*(.425+.027*m.strain+.04*m.grip)
+ if(canLift(c)&&c.releaseAt<0){
+  // The rim and the action label cue the same upward movement even on mute.
+  const u=clamp((t-openAt)/.37)
+  g.save();g.translate(rim+.19*h,lip-5-19*u);g.globalAlpha*=sin(PI*u)
+  lines(g,'M-10 2L-1 -9L8 1 M0 -7L0 12','#2c615a',7)
+  lines(g,'M-10 2L-1 -9L8 1 M0 -7L0 12','#fcffed',3.5)
+  g.restore()
+ }
+ if(t<.92)return
+ if(t>=landAt){
+  if(c.catch){
+   const u=clamp((t-landAt)/.34)
+   g.save();g.translate(rim,lip-1)
+   g.globalAlpha*=1-u
+   g.beginPath();g.ellipse(0,0,(.04+.16*u)*h,2+u*3,0,0,2*PI)
+   g.strokeStyle='#3f7b74';g.lineWidth=4;g.stroke()
+   g.strokeStyle='#effff7';g.lineWidth=2;g.stroke()
+   g.restore()
+  }
+  return
+ }
+ const k=clamp((t-.92)/(landAt-.92))
+ const misses=t>=closeAt?!c.catch:c.releaseAt<0&&!c.braced
+ const down=misses?smooth((k-.68)/.32):0
  const x=rim+30*sin(k*PI)-down*(h*.43-24)
- const y=p.y+m.shock-h*.455-94*4*k*(1-k)+down*(h*.455-4)
+ const y=lip-94*4*k*(1-k)+down*(p.y+m.shock-lip-4)
  g.save();g.translate(x,y);g.rotate(.22+2.8*k)
  const size=.52+.48*sin(PI*k)
  g.scale(size,size)
@@ -491,6 +538,7 @@ function paint(g,r,m,stages){
  shadow(g,267,foot,h*.32)
  drawKid(g,{x:267,y:foot},a,h,t,{
   profile:true,shoes:true,carry:'full',rush:pace,slosh:water.level,danger:risk,
+  proudCatch:m.timber&&timed(stages[1])&&between(stages[1].age,landAt+.07,landAt+.87),
   steady:m.grip,look:1,speaking:t<m.tipEnd?.45+.33*sin(t*20):m.blocked?.3:.21
  })
  if(wet){

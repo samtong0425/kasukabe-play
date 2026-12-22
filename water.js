@@ -1,14 +1,17 @@
 // First gravity-wave mode. Accelerating the basin changes the surface,
 // while a constant run only moves it across the screen.
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n))
-const spring=137, damp=4.25, omega=Math.sqrt(spring-damp*damp)
+// Enough time for one visible return swing after a stop. Only the drawn
+// slope is magnified; the spill test still uses physical displacement.
+const spring=121, damp=3.65, omega=Math.sqrt(spring-damp*damp)
+const lag=.084
 export class Water {
  constructor(){this.mistakes=0;this.reset()}
  reset(){
   this.prevX=this.prevY=this.x=this.y=this.u=this.v=this.risk=this.splash=this.grace=this.cool=0
-  this.jerkAge=.23
+  this.curd=0;this.jerkAge=.23
  }
- get level(){return clamp(this.x+.42*this.y,-1,1)}
+ get level(){return Math.tanh(1.48*(this.x+.49*this.y))}
  get danger(){return clamp(Math.max(Math.hypot(this.x,this.y)*.8,this.risk),0,1)}
  impulse(x,y=0){this.u+=x;this.v+=y}
  tick(dt,p,assistance=false,shock=0){
@@ -29,9 +32,14 @@ export class Water {
   const scale=Math.exp(-damp*dt)
   const c=scale*Math.cos(omega*dt),s=scale*Math.sin(omega*dt)/omega
   const a=c+damp*s,b=c-damp*s
-  const x=this.x-baseX,y=this.y-baseY
+  const old=this.level,x=this.x-baseX,y=this.y-baseY
   this.x=baseX+a*x+s*this.u;this.y=baseY+a*y+s*this.v
   this.u=b*this.u-spring*s*x;this.v=b*this.v-spring*s*y
+  // A floating block trails the current rather than sticking to the crest.
+  // Integrate a first-order response to the segment between surface samples.
+  // Keep this in world space so a change of facing can't flip the momentum.
+  const follow=-Math.expm1(-dt/lag)
+  this.curd+=(old-this.curd)*follow+(this.level-old)*(1-follow*lag/dt)
   const amp=Math.hypot(this.x,this.y)
   this.splash=Math.max(0,this.splash-dt);this.cool=Math.max(0,this.cool-dt)
   if(this.grace>0){this.grace=Math.max(0,this.grace-dt);return ''}

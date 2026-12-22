@@ -194,7 +194,7 @@ export function market(r,saved){
     const stance=kick?{...act,feet:act.feet.map((f,i)=>i===(act.face>0?1:0)?
      {...f,x:f.x+act.face*56*kick,lift:f.lift+36*kick}:f)}:act
     drawKid(g,p,stance,h,t,{carry:'full',shoes:true,mood:hit?'impish':t>.53?'wow':'idle',
-     look:hit?1:sign(roll(t).x-p.x),tilt:.09*kick,slosh:water.level,danger:water.danger,
+     look:hit?1:sign(roll(t).x-p.x),tilt:.09*kick,curd:water.curd,slosh:water.level,danger:water.danger,
      speaking:t<until&&hit!=='call'?.49+.39*sin(t*18):0})
    })
    roles.sort((a,b)=>a[0]-b[0])

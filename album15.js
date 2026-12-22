@@ -1,8 +1,9 @@
 // Only the game's drawn frame. Never read a film, the DOM, or a device image.
 const slots=['snack','street','shop','pumpkin','tea','works','park','back','splash','hug']
-const key='kasukabe.246C.print.'
+const journeyKey='kasukabe.246C.print.'
 const titles={
  caught:'「食完飯先！」我淨係睇吓咋。',hide:'噓，坐墊下面最穩陣。',eat:'一啖，真係得一啖。',
+ kick:'小白，接住！我仲有隻腳！',pause:'等一等，小白會自己執。',detour:'等你追波，我行另一邊。',bump:'豆腐震一震，仲好好哋。',
  street:'聽到喇！賣豆腐嘅單車！',shop:'一百日圓，連水都畀埋我。',
  pumpkin:'喂，風間！你個南瓜呀！',serve:'兩位，邊個叫咗豆腐？',shy:'我咩都冇聽到喎。',
  wood:'木板彈起，個盆都跟住跳！',foot:'唔該借借，豆腐趕住返屋企。',
@@ -14,6 +15,9 @@ function frame(r){
  const m=r.mini
  if(m){
   switch(r.eventId){
+   case 'doorstep':
+    if(m.snapshot)return ['street',m.snapshot]
+    break
    case 'vendor':
     if(m.stage==='fill'&&m.age>2.28||m.stage==='take')return ['shop','shop']
     break
@@ -45,7 +49,7 @@ function frame(r){
  if(r.step==='photo'&&(r.branch==='hug'||r.branch==='splash'))return [r.branch,r.branch]
 }
 export function photoBook(button,dialog,turnPage){
- let roll='',index=0,prints=new Map()
+ let roll='',index=0,prints=new Map(),key=journeyKey
  const image=dialog.querySelector('img'),caption=dialog.querySelector('figcaption')
  const num=dialog.querySelector('output'),back=dialog.querySelector('[data-prev]'),next=dialog.querySelector('[data-next]')
  function update(){
@@ -53,6 +57,7 @@ export function photoBook(button,dialog,turnPage){
   button.textContent='沿途相片 · '+prints.size
  }
  function start(r){
+  key=r.flags.trial?journeyKey+'trial16.':journeyKey
   prints=new Map()
   const resume=typeof r.flags.roll==='string'&&/^[a-z0-9]{1,20}$/.test(r.flags.roll)
   if(!resume)r.flags.roll=Date.now().toString(36)

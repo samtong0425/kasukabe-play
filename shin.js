@@ -43,7 +43,16 @@ function brows(g,v,mood,x,y,i){
   path(g,'M-30 -67 Q-20 -68 3 -64 L26 -66 Q29 -63 26 -53 L3 -48 Q-19 -47 -31 -53Z',black,2,black)
  }else{
   if(mood==='smile'||mood==='proud')g.translate(0,5)
-  if(v===0){
+  // A visible strip of forehead between the hair and the thick brows.
+  // Keep the pointed expression for surprise, not the resting face.
+  if(!['wow','sneak','sheepish'].includes(mood)){
+   if(i)g.scale(-1,1)
+   const jaunty=mood==='impish'||mood==='grin'
+   g.translate(i?3:(v?4:-7),(v===1?17:v===2?13:9)+(jaunty?(i?-2:3):0))
+   g.rotate((i?.06:.13)+(jaunty?(i?-.14:.08):0))
+   if(v)g.scale(.86,1)
+   path(g,'M-43 -64 Q-39 -84 -22 -97 C-11 -106 4 -100 15 -93 L29 -83 C35 -77 28 -69 22 -70 Q0 -83 -11 -82 Q-20 -81 -30 -59 C-36 -53 -46 -57 -43 -64Z',black,1.8,black)
+  }else if(v===0){
    path(g,far?
     'M-42 -75 L-19 -103 Q-12 -115 1 -115 Q13 -116 24 -91 Q30 -82 22 -81 L1 -97 L-29 -66 Q-33 -62 -42 -75Z':
     'M-57 -62 Q-43 -93 -20 -107 Q-16 -111 -11 -106 L8 -80 Q11 -73 5 -69 Q1 -67 -4 -71 L-20 -88 L-45 -59 Q-50 -57 -57 -62Z',black,1.5,black)
@@ -82,7 +91,7 @@ function profileLaugh(g,wide,m){
  }else path(g,'M377 205 Q395 230 429 219',null,3.2)
  g.restore()
 }
-function heads(g,v,mood,blink,m,gaze){
+function heads(g,v,mood,blink,m,gaze,down=0){
  if(v<3&&(mood==='laugh'||mood==='chuckle'))return profileLaugh(g,mood==='laugh',m)
  if(v===3||v===4){
   if(v===3){
@@ -111,16 +120,20 @@ function heads(g,v,mood,blink,m,gaze){
  const [contour,hair,arc,lx,ly,rx,ry,mx,my]=mask[v]
  path(g,contour,skin,3.15);path(g,hair,black,1.5,black)
  const proud=mood==='proud',impish=mood==='impish',angry=mood==='annoyed',happy=mood==='smile',wow=mood==='wow',caught=mood==='sheepish'
+ const grin=mood==='grin'
  const glance=caught?-1:gaze||0
  brows(g,v,mood,lx,ly,0)
  brows(g,v,mood,rx,ry,1)
- if(!blink&&!angry&&!happy)path(g,arc,null,2.05,cel.lid)
+ if(!blink&&!angry&&!happy){
+  const lid=!v?arc:v===1?'M76 121 Q100 84 150 104 M177 84 Q204 54 245 77':'M85 130 Q113 87 159 110 M190 98 Q221 68 259 93'
+  path(g,lid,null,2.05,cel.lid)
+ }
  for(let i=0;i<2;i++){
   const x=i?rx:lx,y=i?ry:ly,far=i&&v===0
   const slant=v===0?(i?-.61:-.46):v===1?(i?-.40:-.59):-.34
   g.save();g.translate(x,y)
   if(happy){
-   g.rotate(i?.02:-.18);path(g,'M-32 -1 Q-7 2 31 -2',null,2.45)
+   g.rotate(i?.02:-.18);path(g,'M-31 4 Q-5 -18 30 0',null,3.35)
   }else if(blink){
    g.rotate(slant*.32);path(g,'M-34 0 Q0 16 32 1',null,3.4)
   }else if(angry){
@@ -128,12 +141,14 @@ function heads(g,v,mood,blink,m,gaze){
    path(g,'M-21 -4 Q-17 23 8 17 L24 -4Z',black,2);path(g,'M-34 -3 L34 -5',null,2.6)
   }else{
    const r=v===1?(i?37:39):far?34:38,h=v===1?(i?27:28):far?25:28
-   g.rotate(slant)
+   // Shift the entire eye a little before turning the chin. The glint
+   // alone would look as though the light had moved instead of his gaze.
+   g.translate(glance*4.8,(grin?-3:0)+down*7);g.rotate(slant)
    // The near eye has a flatter lower edge. Preserve the hand-drawn taper
    // and a single cool, off-centre reflection when he glances sideways.
    g.scale(r/38,(h+(wow||caught?2:0))/28)
    path(g,'M-38 0 C-38 -18 -20 -29 0 -28 C23 -28 40 -15 38 2 C36 19 22 27 -2 28 Q-22 29 -30 20 Q-38 13 -38 0Z',black,0)
-   g.translate(glance*6+1,(wow?-3:proud?-1:1)-Math.abs(glance)*2)
+   g.translate(glance*6+1,(wow?-3:proud?-1:1)-Math.abs(glance)*2+down*5)
    if(wow)g.scale(.9,.9)
    path(g,'M-14 -5 C-8 -12 3 -14 11 -10 Q19 -5 13 6 C8 12 -8 12 -14 7 Q-19 3 -14 -5Z',cel.glint,0)
   }
@@ -146,14 +161,19 @@ function heads(g,v,mood,blink,m,gaze){
   g.translate(-2,-(wow?14:5)*a+(v===1?4:0))
   g.rotate(v===1?-.52:-.33)
   oval(g,-3,0,(wow?22:16)*a,(wow?25:13)*a,cel.mouth,2.15)
+ }else if(grin){
+  g.translate(-6,-3)
+  path(g,'M-40 -9 Q-26 2 -9 -5 Q2 -8 10 -19 Q4 1 -12 6 Q-28 9 -40 -9Z',cel.mouth,2.6)
+  path(g,'M6 -19 Q12 -20 14 -15',null,2.4)
  }else if(impish||proud||caught){
   path(g,caught?'M-27 -2 Q-14 6 -2 -1 Q2 -4 3 -8':'M-28 -4 Q-10 11 8 -7',null,3.1)
  }else if(happy){
+  if(v)g.translate(-6,-8)
   g.rotate(.23);path(g,'M-37 -7 Q-14 -28 14 -23 Q35 -14 23 6 Q-23 17 -37 -7Z',cel.mouth,2.9)
  }else if(mood==='sneak')path(g,'M-16 -4 Q-10 -2 2 -4',null,3.1)
  else oval(g,0,-1,4.35,2.8,ink,0,-.46)
  g.restore()
- if(happy||impish){
+ if(happy||impish||grin){
   for(let i=0;i<3;i++)path(g,'M'+(lx-38+i*10)+' '+(ly+40)+'l-4 10',null,2.4,cel.blush)
  }
  if(caught)path(g,'M67 148 Q58 171 60 179 Q65 190 72 181 Q75 173 67 148Z','#fff5d9',1.9,'#a06f60')
@@ -314,34 +334,34 @@ function tender(g,side,face,t,step,tuck=0){
 // The tracking shot in 15.mkv at 05:54 uses a completely different head
 // drawing. The cheek sits ON the forearm, only one eye is visible, and
 // the lower lip sticks out as he blows. Never stretch a front cel into it.
-function puff(g,rush,brace,blink,speaking,t,beat){
+function puff(g,rush,brace,blink,speaking,t,beat,proud=false){
  path(g,'M60 176 Q36 61 144 29 Q186 5 225 15 C266 18 248 73 263 97 C271 110 290 89 311 113 C329 131 331 161 335 177 Q341 194 323 211 Q300 225 236 222 L103 198Z',skin,3.2)
  path(g,'M106 193 Q63 188 32 192 C-4 185 1 136 29 91 Q85 -6 187 8 Q217 11 238 21 Q197 19 173 30 L171 141 L122 145Z',black,2.2,black)
  path(g,'M130 132 L166 110 L173 126 L182 124 L175 181 L125 164Z',skin,0)
  path(g,'M172 125 C157 84 139 70 118 95 Q94 126 105 152 Q109 165 134 165',skin,3)
  // The upper lid drops for the two puff drawings and the short blink.
- const exert=rush>.61&&!brace
+ const exert=!proud&&rush>.78&&!brace&&t%2.75<.19
  if(exert||blink){
   path(g,'M192 76 Q219 84 257 105 M193 84 Q224 92 255 108 M233 26 Q240 45 247 58',null,2.1,cel.lid)
   path(g,'M198 39 Q197 29 210 30 Q214 31 218 43 Q232 79 240 82 L250 64 Q262 55 262 72 Q263 99 249 100 Q229 102 214 80Z',black,2,black)
  }else{
-  path(g,'M187 44 Q204 -7 224 9 L243 27 Q247 41 238 42 L220 29 Q210 29 202 50 Q198 62 188 56Z',black,2,black)
+  path(g,'M187 48 Q201 2 224 16 L244 31 Q249 45 238 45 L220 34 Q208 31 201 54 Q198 65 188 59Z',black,2,black)
   path(g,'M204 100 Q206 47 223 54 Q238 63 243 89',null,2.3,cel.lid)
-  if(brace||speaking>.19){
-   oval(g,232,100,17,23,black,0,-.31)
-   oval(g,235,98,5.5,7,cel.glint,0,-.18)
-  }else path(g,'M234 77 Q242 93 247 112 Q237 97 234 77Z',black,2)
+  oval(g,231,100,19,24,black,0,-.31)
+  oval(g,proud?226:236,brace&&!proud?105:96,7,8,cel.glint,0,-.18)
  }
  if(exert||brace){
   oval(g,276,127,49,14,'rgba(216,91,86,.21)',0,.23)
   path(g,'M239 119 L255 122 M241 113 L269 123 M255 113 L275 122 M285 119 L311 126 M291 127 L313 136 M295 136 L309 143',null,2.55,cel.blush)
  }
  const open=speaking>.25||brace||beat>.22
- if(rush>.36&&!brace){
+ if(proud){
+  path(g,'M265 179 Q282 198 316 177 C304 206 275 211 265 179Z',cel.mouth,2.9)
+ }else if(rush>.36&&!brace){
   path(g,open?'M319 167 Q337 168 348 196 Q358 213 347 215 Q339 214 333 206':'M320 170 Q338 175 343 198 Q347 208 340 207 L333 204',skin,2.9)
   if(open)path(g,'M328 172 Q336 171 347 194 Q346 200 338 194Z',cel.mouth,2.25)
  }else if(open)oval(g,305,192,20,brace?21:11,cel.mouth,2.75,.5)
- else path(g,'M297 191 Q309 188 312 202',null,2.7)
+ else path(g,'M280 189 Q292 200 313 186',null,3.1)
  if(brace||rush>.38&&t%2.75<.85){
   g.save();g.translate(176,70+Math.round((t%.9)*9)*3)
   path(g,'M6 0 Q-9 31 -6 44 Q-3 52 4 48 Q12 46 6 0Z','#edf5e4',1.45,'#be9983')
@@ -351,11 +371,11 @@ function puff(g,rush,brace,blink,speaking,t,beat){
 function sideBasin(g,op,t,face,step,rush,brace,blink,bob,beat,turn){
  const flow=Math.max(-1,Math.min(1,(op.slosh||0)*face))
  const tilt=flow*(.052+.04*brace)+.019*step
- const reach=34*rush-12*brace-20*(1-turn)
+ const reach=28*rush-12*brace-20*(1-turn)
  const dx=201+reach,dy=214+6*step-6*brace
  // Lead the body with the chin, then the sleeve and then the basin.
  // On a save the hands lift first and the chin recoils to clear them.
- const x=355+reach+16*rush+flow*6-32*(1-turn),y=292-12*rush-18*brace+bob*.63+step*3
+ const x=355+reach+11*rush+flow*6-32*(1-turn),y=302-12*rush-18*brace+bob*.63+step*3
  const u=-53,v=-29
  const hx=x+u*Math.cos(tilt)-v*Math.sin(tilt),hy=y+v*Math.cos(tilt)+u*Math.sin(tilt)
  g.save();g.translate(170,337);g.rotate(.054+.19*rush-.09*brace);g.translate(-170,-337)
@@ -366,7 +386,7 @@ function sideBasin(g,op,t,face,step,rush,brace,blink,bob,beat,turn){
  // A small section of the far wrist peeks out below the cheek.
  path(g,`M${dx+11} 235 L${x-19} ${y-36} L${x-12} ${y-23} L${dx+10} 252Z`,skin,3.25)
  g.save();g.translate(x,y);g.rotate(tilt)
- drawBasin(g,0,0,200,{profile:true,full:true,slosh:flow,danger:Math.max(op.danger||0,brace),t})
+ drawBasin(g,0,0,200,{profile:true,full:true,slosh:flow,curd:op.curd==null?undefined:face*op.curd,danger:op.danger||0,t})
  g.restore()
  path(g,`M${dx+18} ${dy} Q${hx-34} ${hy-16} ${hx} ${hy-9} L${hx} ${hy+9} Q${hx-52} ${hy+7} ${dx+17} ${dy+29}Z`,skin,3.2)
  g.save();g.translate(hx,hy);g.rotate(tilt)
@@ -378,27 +398,37 @@ function sideBasin(g,op,t,face,step,rush,brace,blink,bob,beat,turn){
  g.translate(165,181)
  g.rotate(-.086-.06*brace+step*.026+.038*beat)
  g.translate(-165,-181)
- puff(g,rush,brace>.39,blink,op.speaking||0,t,beat)
+ puff(g,rush,brace>.39,blink,op.speaking||0,t,beat,op.proudCatch)
  g.restore()
  g.save();g.translate(dx,dy);g.rotate(Math.atan2(hy-dy,hx-dx)*.79)
  path(g,'M-88 6 Q-63 -23 -8 -32 L69 -28 L71 39 L14 44',red,3.2)
  g.restore()
 }
-function parcel(g,opts,side,face,t,step,bend,bob,pace=0,brace=0,turn=0,tuck=0){
+function parcel(g,opts,side,face,t,step,bend,bob,pace=0,brace=0,turn=0,tuck=0,place=null){
  const {carry}=opts,back=side>2,empty=carry==='empty',comic=carry==='comic'
  const full=carry==='full'
  const slosh=full?face*Math.max(-1,Math.min(1,opts.slosh||0)):0
  const danger=full?Math.min(1,Math.max(0,opts.danger||0)):0
  const rise=Math.max(full?brace:0,amount((danger-.16)/.75))
- const k=(comic?190:206)/200
+ let k=(comic?190:206)/200
  // In the profile, offset the tub toward his chin, not halfway out
  // of reach. In a rear view it is behind him, visible at the cuffs.
  const dirOffset=[0,39,73,57,0][side]+(full?pace*[0,60,0,55,0][side]:0)+(side===2&&full?turn*57:0)-(side===2?20*tuck:0)
  const holding=(back?1:-1)*face
- const x=171+dirOffset+(empty?-holding*12+step*7:slosh*4)+(full?step*pace*8:0)
- const y=(comic?293:empty?315:306)+(back?-12:0)
+ let x=171+dirOffset+(empty?-holding*12+step*7:slosh*4)+(full?step*pace*8:0)
+ let y=(comic?293:empty?315:312)+(back?-12:0)
       +(empty?Math.sin(t*3)*1.45+step*5:Math.sin(t*3.1)*1.25+bob*.56)-rise*12-(full?pace*9:0)
- const angle=(empty?.065*step-.035*holding:comic?-.035+.02*Math.sin(t*2):.048*slosh+.014*step)-bend*.0041
+ let angle=(empty?.065*step-.035*holding:comic?-.035+.02*Math.sin(t*2):.048*slosh+.014*step)-bend*.0041
+ // Convert the stationary tabletop point into the rotating torso frame.
+ // Both palms register on this ONE rim until the bowl has landed.
+ const q=place?.q||0,release=place?.release||0
+ if(place){
+  const theta=bend*.0041,dx=place.x-169,dy=place.y-299
+  x+=(169+dx*Math.cos(theta)+dy*Math.sin(theta)-x)*q
+  y+=(299+dy*Math.cos(theta)-dx*Math.sin(theta)-y)*q-13*Math.sin(Math.PI*q)
+  angle+=(-theta-angle)*q
+  k+=(place.width/200-k)*q
+ }
  const co=Math.cos(angle)*k,si=Math.sin(angle)*k
  const anchors=[]
  for(const s of [1,-1]){
@@ -413,19 +443,28 @@ function parcel(g,opts,side,face,t,step,bend,bob,pace=0,brace=0,turn=0,tuck=0){
    continue
   }
   const u=s*(comic?90:94),v=comic?8:-19
-  const hx=x+co*u-si*v,hy=y+si*u+co*v
-  const sx=171+s*75+(near?reach*.37:reach*.14)
-  const ex=171+s*(116-rise*6)+reach+(empty?step*4:0)
-  const ey=278+(comic?4:0)+(back?-5:0)-rise*4+step*s*(empty?6:2)
+  const d=amount((release-(near?.08:0))/(near?.92:.86))
+  const rx=x+co*u-si*v,ry=y+si*u+co*v
+  const hx=rx+(171+s*108-rx)*d+s*23*Math.sin(d*Math.PI)
+  const hy=ry+((near?321:281)-ry)*d-(near?23:42)*Math.sin(d*Math.PI)
+  const sx=171+s*75+(near?reach*.37:reach*.14)+q*(1-d)*29
+  const joint=171+s*(116-rise*6)+reach+(empty?step*4:0)+q*((hx-sx)*.35+34)
+  const ex=joint+(171+s*95-joint)*d
+  const ey=278+(comic?4:0)+(back?-5:0)-rise*4+step*s*(empty?6:2)+q*(hy-280)*.52*(1-d)-d*(near?0:14)
   arm(g,sx,222,ex,ey,hx,hy,null)
-  anchors.push({u,v,s})
+  if(d>.08&&!near)hand(g,hx,hy,d<.58?'loose':'fist')
+  else anchors.push({u,v,s,d,hx,hy})
  }
  g.save()
  g.translate(x,y);g.rotate(angle);g.scale(k,k)
  if(comic)drawComic(g,0,0,200)
- else drawBasin(g,0,0,200,{full,t,slosh,danger})
- for(const {u,v,s} of anchors)grip(g,u,v,s,comic)
+ else drawBasin(g,0,0,200,{full,t,slosh,danger,curd:opts.curd==null?undefined:face*opts.curd})
+ for(const {u,v,s,d} of anchors)if(!d)grip(g,u,v,s,comic)
  g.restore()
+ for(const {s,d,hx,hy} of anchors)if(d){
+  if(d<.18)grip(g,hx,hy,s,false)
+  else hand(g,hx,hy,d<.62?'loose':'fist',s<0)
+ }
 }
 export {Acting} from './steps.js'
 export {heads as drawKidHead}
@@ -450,7 +489,7 @@ export function drawKid(g,w,a,h,t,op={}){
  const clear=street?(face<0?w.x:960-w.x)/z:Infinity
  const gather=street?amount((240-Math.min(w.x,960-w.x)/z)/47):0
  const extend=amount((clear-232)/123)
- const turn=courier?(op.profile?1:Math.max(enter,brace,pace)*extend):0
+ const turn=courier&&!op.setDown?(op.profile?1:Math.max(enter,brace,pace)*extend):0
  const inward=street?Math.max(-54,Math.min(54,Math.max(0,199-w.x/z)-Math.max(0,199-(960-w.x)/z)))*face:0
  const blink=op.blink||[1.4,3.16,5.11,7.6,11,13.4,15,18.5].some(v=>t%20>=v&&t%20<v+.102)
  const actBeat=op.accent||0
@@ -459,11 +498,17 @@ export function drawKid(g,w,a,h,t,op={}){
  const snack=gesture==='snack'||gesture==='bite'||gesture==='orange'
  const stash=gesture==='hide',paper=gesture==='paper',packet=gesture==='packet'
  const think=gesture==='thinking'&&!moving&&!back
- const b=a.bob||0
+ // A delivery can use a continuous close-up: ease to contact first,
+ // then withdraw the fingers. No changes to input or the world position.
+ const setDown=carryFull&&!back&&op.setDown
+ const q=setDown?amount(setDown.progress):0,release=setDown?amount(setDown.release||0):0
+ const stoop=q*(1-release)
+ const b=(a.bob||0)*(carryFull?.66:1)-stoop*9
  const drift=(a.shift||0)*face
+ const scene=setDown?.table&&g.getTransform()
  g.save();g.translate(w.x,w.y);g.scale(z*face,z);g.translate(-171,-453);g.lineCap='round';g.lineJoin='round'
  const feet=a.feet?[...a.feet]:[{x:-52,y:0,s:-1,lift:0},{x:55,y:0,s:1,lift:0}]
- const settling=op.shoes&&side===2&&a.end&&a.landing&&a.rest<.115
+ const settling=op.shoes&&side===2&&a.end&&a.landing&&a.rest<.168
  const depth=moving||settling?Math.abs(a.v):1
  const separation=feet[0].x-feet[1].x
  const hipSpan=Math.min(a.hips??50,Math.abs(separation)*.5)
@@ -476,7 +521,7 @@ export function drawKid(g,w,a,h,t,op={}){
   const knee=(a.u||0)*face
   const bend=moving||settling?knee*(f.lift*.65+4)+Math.max(-9,Math.min(14,delta*.11)):0
   const outward=(!moving&&!settling||depth>.82||side===0||side===4)?f.s*face<0:knee<0
-  const spring=lateral&&op.shoes&&side===2&&knee>.55?pace:0
+  const spring=lateral&&op.shoes&&side===2&&knee>.55?pace*(carryFull?.67:1):0
   const phase=settling?a.end.phase:a.phase
   const p=Number.isFinite(phase)?phase:0
   const raised=(settling?a.landing[f.s>0?1:0].lift:f.lift)>.001
@@ -498,7 +543,7 @@ export function drawKid(g,w,a,h,t,op={}){
   leg(g,hip,171+ankle,453+f.y-f.lift+ty,bend,outward,curl,op.shoes,back,spring)
  }
  g.save()
- const bend=(a.lean||0)*face+lean
+ const bend=(a.lean||0)*face+lean+stoop*33
  g.translate(drift+inward,-b+actBeat*1.4)
  const step=(a.swing||0)*face
  const swing=step,front=side===0||side===4
@@ -592,7 +637,17 @@ export function drawKid(g,w,a,h,t,op={}){
   if((back?-face:face)>0)near()
   if(!back)tender(g,side,face,t,step,gather)
  }else if(occupied){
-  if(!back)parcel(g,op,side,face,t,step,bend,b,pace*extend,brace,Math.min(1,turn/.43),gather)
+  if(!back){
+   if(scene){
+    g.save()
+    g.setTransform(scene.a,scene.b,scene.c,scene.d,scene.e,scene.f)
+    setDown.table(g)
+    g.restore()
+   }
+   const place=setDown?{q,release,x:171+(setDown.x-w.x)*face/z-drift-inward,
+    y:453+(setDown.y-w.y)/z+b-actBeat*1.4,width:setDown.w/z}:null
+   parcel(g,op,side,face,t,step,bend,b,pace*extend,brace,Math.min(1,turn/.43),gather,place)
+  }
  }else{
   if(front&&!paper)far()
   if(!behind)near()
@@ -600,6 +655,11 @@ export function drawKid(g,w,a,h,t,op={}){
 
  g.save()
  g.translate(167,196)
+ if(op.chin&&!back){
+  const nod=amount(op.chin)
+  g.translate(-6*nod,-5*nod)
+  g.rotate(-.139*nod)
+ }
  if(occupied&&!back){
   const down=carry==='comic'?.08+.02*Math.sin(t*3):carry==='full'?.079*amount(op.danger||0):0
   g.rotate(down)
@@ -610,7 +670,8 @@ export function drawKid(g,w,a,h,t,op={}){
   puff(g,pace,brace>.4,blink,speaking,t,a.reach||0)
  }else{
   if(carryFull&&pace>0)g.translate(step*3*pace,-5*pace)
-  heads(g,view,brace>.47&&!back?'wow':mood,blink,speaking,look*face)
+  const inspect=setDown?1-amount(release*1.8):carryFull?.49*brace:0
+  heads(g,view,brace>.47&&!back?'wow':mood,blink,speaking,look*face,inspect)
   if(brace>.37||carryFull&&pace>.79&&back){
    g.save();g.translate(back?90:66,112+Math.round(t*12%7)*2)
    path(g,'M0 -3 Q-17 33 -8 40 Q0 49 8 41 Q13 37 0 -3Z','#edf5e4',1.6,'#ac846c')

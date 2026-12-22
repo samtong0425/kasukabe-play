@@ -71,7 +71,7 @@ function flower(g,t,tilt,joy,blink,focus){
  }
  g.restore()
 }
-export function baby(g,x,y,h,t,{reach=0,walk=false,face=1,joy=false,held=false,tilt=0,grip=false}={}){
+export function baby(g,x,y,h,t,{reach=0,walk=false,face=1,joy=false,held=false,tilt=0,grip=false,up=0}={}){
  pose(g,x,y,h/240)
  if(face<0)g.scale(-1,1)
  const reachK=clamp(Number(reach)||0),crawl=walk?1:0,step=walk?Math.sin(t*13):0
@@ -101,15 +101,15 @@ export function baby(g,x,y,h,t,{reach=0,walk=false,face=1,joy=false,held=false,t
  for(const d of [1,-1]){
   if(d<0&&reachK>0)continue
   const stepK=step*d
-  const ex=d*61+reachK*17+11*crawl,ey=-41+reachK*5+stepK*8
-  const hx=d*46+62*reachK+stepK*19+24*crawl
-  const hy=-13-37*reachK-Math.max(0,stepK)*13-(held?20:0)
+  const ex=d*61+reachK*17+11*crawl+up*27,ey=-41+reachK*5+stepK*8-up*6
+  const hx=d*46+62*reachK+stepK*19+24*crawl+up*40
+  const hy=-13-37*reachK-Math.max(0,stepK)*13-(held?20:0)-up*55
   limb(g,d*42,-72-bob,ex,ey,hx,hy,11)
   pose(g,d*47,-67-bob,1,d*-.33+reachK*.33)
   line(g,'M-20 -23 C-26 -4 -19 11 -12 17 Q-2 13 15 15 C23 -14 14 -30 -20 -23Z',yellow,2.2)
   line(g,'M8 4L12 1 M-11 -2 L-10 -6',null,1.3,hairline)
   g.restore()
-  hand(g,hx,hy,.68,1.27-reachK*1.48+d*.09,reachK>.4)
+  hand(g,hx,hy,.68,1.27-reachK*1.48+d*.09-up*.39,reachK>.4)
  }
  line(g,'M-40 -81 L38 -83 Q52 -74 44 -61 Q51 -43 28 -40 Q21 -26 9 -34 Q-5 -24 -14 -36 Q-32 -30 -36 -45 Q-54 -45 -46 -62 Q-55 -73 -40 -81Z','#f8f7de',2.1)
  line(g,'M-1 -56 Q9 -65 20 -54 L15 -45 Q10 -40 4 -45Z','#b6d3a9',1.2,'#738268')
@@ -118,11 +118,11 @@ export function baby(g,x,y,h,t,{reach=0,walk=false,face=1,joy=false,held=false,t
  flower(g,t,tilt+Math.sin(3*t)*.019+step*.053+reachK*.24,joy,blink,reachK)
  g.restore()
  if(reachK>0){
-  const ex=mix(-65,-24,reachK),ey=mix(-41,grip?-52:-48,reachK)
-  const hx=mix(-48,grip?54:36,reachK),hy=mix(-13,grip?-48:-43,reachK)
+  const ex=mix(-65,-24,reachK)+up*12,ey=mix(-41,grip?-52:-48,reachK)+up*11
+  const hx=mix(-48,grip?54:36,reachK)+up*39,hy=mix(-13,grip?-48:-43,reachK)-up*5
   limb(g,-52,-64,ex,ey,hx,hy,10)
   line(g,'M-65 -45Q-82 -58 -63 -76Q-51 -87 -36 -67L-44 -51 Q-56 -47 -65 -45Z',yellow,2)
-  if(!grip)hand(g,hx,hy,.66,1.24-reachK*1.37,reachK>.42)
+  if(!grip)hand(g,hx,hy,.66,1.24-reachK*1.37-up*.45,reachK>.42)
  }
  g.restore()
 }
@@ -312,7 +312,7 @@ function tableau(g,assets,t){
   g.restore()
  }
 }
-function hug(g,assets,t){
+function hug(g,assets,t,packet){
  const wide=t>=1.48
  const dip=fade(.07,.51,t),lift=fade(.53,1.27,t)
  const settle=Math.sin(Math.PI*fade(1.01,1.48,t))
@@ -324,7 +324,12 @@ function hug(g,assets,t){
   pose(g,480,285,zoom)
   g.translate(-480,-285)
   back(g,assets,1.08,-39,-33)
-  drawMom(g,700,814,766,t+32,{look:-1,emotion:t<2.03?'idle':t<3.48||t>6.28?'happy':'idle'})
+  // His hands are busy. Mum notices the unguarded cushion before he can turn.
+  const exposed=packet?.at==='hidden'&&!packet.covered
+  const sees=exposed&&t>=3.18
+  drawMom(g,700,814,766,t+32,{look:-1,
+   emotion:sees?'dry':t<2.03?'idle':t<3.48||t>6.28?'happy':'idle',
+   offering:sees?fade(3.18,3.67,t):0,glance:sees?6:0})
   pose(g,0,137,.78)
  }else back(g,assets,1.35,-20,-96)
  const x=588-131*dip+55*lift-5*snuggle
@@ -343,11 +348,11 @@ function hug(g,assets,t){
  drawBasin(g,trayX,trayY,w,{full:true,t,slosh:.11*Math.sin(t*12)*(1-lift)})
  if(wide)g.restore()
 }
-export function finale(g,assets,branch,t){
+export function finale(g,assets,branch,t,packet){
  t=Math.max(0,Math.min(7.1,t))
  g.save()
  g.lineCap='round';g.lineJoin='round'
- if(branch==='hug')hug(g,assets,t)
+ if(branch==='hug')hug(g,assets,t,packet)
  else if(t<1.23)launch(g,assets,t)
  else if(t<2.23)impact(g,assets,t)
  else tableau(g,assets,t)

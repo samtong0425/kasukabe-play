@@ -27,17 +27,20 @@ function profile(g,slosh,danger,t){
  line(g,'M-97 -31 Q-25 -39 97 -32 L99 -28 Q10 -24 -97 -28Z','#a0e5d5',2.45)
  g.save()
  if(slosh<0)g.scale(-1,1)
- const strength=Math.max(Math.abs(slosh),danger*.69)
- const k=.14+strength*.86
+ // Tilt away from a still surface smoothly. A steady grip alone should
+ // never fling droplets; only a visible crest can clear the rim.
+ const strength=Math.abs(slosh)
+ const k=.145+strength*1.06
  g.translate(0,-31);g.scale(1,k)
- line(g,'M-80 0 Q-57 -7 -34 -4 Q-9 -7 1 -3 Q19 -2 27 -15 Q39 -44 57 -18 Q67 -20 69 -9 Q82 -4 87 0','#a6eee0',0)
- if(strength>.41){
-  line(g,'M24 -10 Q32 -33 43 -24 M60 -16 Q67 -18 67 -11',null,2.8,'#effff6')
+ line(g,'M-80 0 Q-57 -7 -34 -4 Q-9 -7 1 -3 Q19 -2 27 -15 Q39 -44 57 -18 Q67 -20 69 -9 Q82 -4 87 0','#a6eee0',2.5,'#397b7a')
+ line(g,'M24 -10 Q32 -33 43 -24 M60 -16 Q67 -18 67 -11',null,3.8,'#effff6')
+ const crest=Math.max(0,strength-.54+danger*.08)
+ if(crest>0){
   for(let i=0;i<2;i++){
    const p=(t*2.48+i*.52)%1
    g.save();g.translate(50+46*p,-22-(i?55:35)*Math.sin(p*Math.PI)+p*19)
    g.rotate(.9+1.5*p)
-   const m=Math.min(1,(strength-.41)*2.6,Math.sin(p*Math.PI)*2)
+   const m=Math.min(1,crest*3.1,Math.sin(p*Math.PI)*2)
    g.scale(m,m)
    line(g,'M0 -11 C-4 -4 -13 8 -1 10 C10 11 6 0 0 -11Z','#acf3e2',2.4,'#357682')
    g.restore()
@@ -48,6 +51,7 @@ function profile(g,slosh,danger,t){
 export function drawBasin(g,x,y,w,options={}){
  const {full=false,t=0}=options
  const slosh=Math.min(1,Math.max(-1,options.slosh||0))
+ const curd=Number.isFinite(options.curd)?Math.min(1,Math.max(-1,options.curd)):slosh
  const danger=Math.min(1,Math.max(0,options.danger||0))
  position(g,x,y,w)
  if(full&&options.profile){
@@ -79,28 +83,42 @@ export function drawBasin(g,x,y,w,options={}){
   g.lineWidth=2;g.strokeStyle='#419890';g.stroke()
   g.restore()
   g.save()
-  g.translate(slosh*17,-17-5*slosh*slosh)
-  g.rotate(-slosh*.19)
+  g.translate(curd*25,-17-5*slosh*slosh)
+  g.rotate(-curd*.21)
   line(g,'M-51 -2 L-48 13 L-7 30 L52 11 L53 -3Z','#c7e9cf',2.25,'#558e88')
   line(g,'M-51 -2 L-48 13 L-7 30 L-7 14Z','#b0dacc',1.6,'#669f93')
   line(g,'M-51 -2 L6 -20 L53 -3 L-7 15Z','#fffee1',2.3,'#78a996')
   line(g,'M-37 -3 L3 -15 M-26 -2 L-24 -2 M-15 -5 L-14 -5',null,2.4,'#e7edce')
   g.restore()
-  g.save();if(slosh<0)g.scale(-1,1)
-  g.translate(0,-amp*9)
+  const wake=slosh-curd
+  if(Math.abs(wake)>.04){
+   // A small bow wave peels away as the current reverses.
+   g.save();g.translate(curd*25,-10)
+   if(wake<0)g.scale(-1,1)
+   g.globalAlpha*=Math.min(1,(Math.abs(wake)-.04)*3.7)
+   line(g,'M-52 -8 Q-63 -5 -55 2 M-63 -12 Q-72 -8 -68 -3',null,3.1,'#effff6')
+   g.restore()
+  }
+  // Keep the reflection on the lit side even as a tiny last wave
+  // crosses zero. Flipping it each half-cycle made still water flicker.
+  g.save()
+  g.translate(0,-slosh*9)
   line(g,'M40 -32 Q69 -29 77 -23 M61 -12 L77 -15',null,3.1,'#d7fcf0')
-  g.translate(0,amp*24)
+  g.translate(0,slosh*21)
   line(g,'M-81 -16 Q-76 -11 -60 -10',null,3.1,'#d7fcf0')
-  g.translate(0,-amp*24)
-  if(amp>.4)line(g,'M-44 -4 Q-35 -10 -23 -7 L-6 -4 M78 -30 Q85 -28 86 -23',null,2.5,'#f0fff0')
+  if(amp>.4){
+   g.translate(0,-slosh*21)
+   g.globalAlpha*=Math.min(1,(amp-.4)*5)
+   line(g,'M-44 -4 Q-35 -10 -23 -7 L-6 -4 M78 -30 Q85 -28 86 -23',null,2.5,'#f0fff0')
+  }
   g.restore()
  }
  g.restore()
- if(full&&danger>.55){
+ if(full&&danger>.55&&Math.abs(slosh)>.24){
   // Two hand-drawn drops staggered along arcs. Their side is determined
   // by the current crest rather than by the direction of the walk.
   g.save();if(slosh<0)g.scale(-1,1)
-  const strength=Math.min(1,(danger-.55)*4)
+  const strength=Math.min(1,(danger-.55)*4,(Math.abs(slosh)-.24)*3.6)
   for(let i=0;i<2;i++){
    const phase=(t*2.3+i*.49)%1
    g.save()

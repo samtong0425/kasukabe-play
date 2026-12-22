@@ -5,6 +5,7 @@ import {Water} from './water.js'
 import {warm,play} from './cueC.js'
 import {beats,defaultSpawns,decisions,layout,targets,ends,labels,saveKey,albumKey,readLocal,storeLocal,validSave} from './route.js'
 import {renderStreet,roomLayers,renderMoment,markTarget} from './paintC.js'
+import {renderDelivery} from './delivery16.js'
 import {finale} from './endingC.js'
 const {min,max}=Math,limit=(a,b,x)=>max(a,min(x,b))
 const length=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)*1.45)
@@ -32,7 +33,17 @@ class Interior extends Room {
   return super.emotion()
  }
 }
-export function checkpoint(){const s=readLocal(saveKey);return validSave(s)?s:null}
+// The short rehearsal has its own journey, endings and photographs.
+export const trialSave=saveKey+'.trial16'
+export function checkpoint(trial=false){
+ const s=readLocal(trial?trialSave:saveKey)
+ if(!validSave(s)||!!s.flags.trial!==trial)return null
+ if(trial&&!['next','gate','indoor','deliver','placed'].includes(s.step))return null
+ return s
+}
+export function newTrial(){return {v:2,step:'next',time:0,
+ flags:{trial:true,book:true,cookie:{v:1,at:'hidden',noticed:'heard'}}}}
+
 export class Episode {
  constructor(assets,audio,save=null){
   this.assets=assets;this.audio=audio;this.title=false;this.t=0;this.free=false
@@ -43,7 +54,9 @@ export class Episode {
   if(!Array.isArray(this.flags.scenes))this.flags.scenes=[]
   this.room.initCookie?.(save)
   this.branch=this.flags.ending||''
-  this.storage=true;this.elapsed=save?.time||0;this.album=readLocal(albumKey)||{}
+  this.storage=true;this.elapsed=save?.time||0;this.albumKey=this.flags.trial?albumKey+'.trial16':albumKey
+  this.album=readLocal(this.albumKey)||{}
+  if(typeof this.album!=='object'||Array.isArray(this.album))this.album={}
   this.pulse=0;this.lastStep=-1;this.voice=null;this.bubble=''
   this.recover=0;this.axisHeld=false;this.heldChoice=false;this.selection=0
   this.callFails=0;this.bikeX=492;this.dangerAt=-2;this.savedAt=-20;this.passing=0
@@ -89,7 +102,7 @@ export class Episode {
   if(this.step==='plank')return this.shaking?'木板在震，先停一停':'木板停了，現在過！'
   if(this.step==='lost'&&this.flags.steps<3)return '穩穩走三步，直行可以跑'
   if(this.step==='around'&&!this.flags.aunt)return '走近街坊，按「借過」'
-  if(this.step==='placed')return '豆腐完整送達'
+  if(this.step==='placed')return this.age<2.86?'豆腐完整送達！':''
   if(this.step==='comic'&&!this.room.cookieAction&&this.still>5&&this.still%12<5)return '點積木玩小車，或者找媽媽拎藍盆'
   if(this.step==='opening')return this.age>1.25?'推控制桿，或輕點畫面接手':''
   return this.age<4.2||this.still>5||this.pulse>this.t?this.task:''
@@ -112,7 +125,7 @@ export class Episode {
  get nearest(){
   if(this.choice)return ['','揀選']
   if(this.cut||this.step==='opening')return ['','接手']
-  if(this.step==='placed')return ['','叫媽媽']
+  if(this.step==='placed')return ['','接手']
   if(this.step==='sprint'&&this.p.x<this.bikeX-267)return ['','追近啲']
   return ['',this.focus?.label||'看看']
  }
@@ -128,7 +141,7 @@ export class Episode {
  get difficulty(){return this.flags.support&&this.flags.spills>=2}
  save(){
   const step=ends.has(this.step)||['free','decide'].includes(this.step)?'placed':this.step
-  this.storage=storeLocal(saveKey,{v:2,step,flags:this.flags,time:Math.round(this.elapsed)})
+  this.storage=storeLocal(this.flags.trial?trialSave:saveKey,{v:2,step,flags:this.flags,time:Math.round(this.elapsed)})
   this.savedAt=this.t
  }
  message(msg,seconds=2.7){this.tip=msg;this.hintUntil=this.t+seconds}
@@ -206,7 +219,8 @@ export class Episode {
   if(step==='gate'){this.audio.stopMusic();this.cue('bird')}
   if(step==='deliver'){if(!resumed&&!this.wired)this.cue('home');this.reply=!!resumed}
   if(step==='placed'){
-   this.flags.delivered=true;this.stopLine();this.cue('place');if(!this.wired||resumed)this.cue('proud')
+   this.flags.delivered=true;this.stopLine()
+   this.room.cookie?.reset()
   }
   if(step==='decide'){this.offer('finish');this.cue('gasp')}
   if(step==='hug'||step==='splash'){
@@ -218,7 +232,7 @@ export class Episode {
   if(step==='photo'){
    this.flags.ending=this.branch
    this.album[this.branch]=true;this.album.last=this.branch
-   storeLocal(albumKey,this.album)
+   storeLocal(this.albumKey,this.album)
   }
   if(step!=='opening')this.save()
  }
@@ -257,7 +271,10 @@ export class Episode {
   c.complete()
  }
  skip(){
-  if(this.cut){this.finishCut(true);return true}
+  if(this.cut){
+   if(this.cut.id==='landing'&&this.cut.t<.86)this.cue('place')
+   this.finishCut(true);return true
+  }
   if(this.step==='opening'){
    this.stopLine();this.audio.stopReaction?.();this.audio.stopMusic();this.room.startedMoving=true;this.enter('comic');return true
   }
@@ -302,8 +319,8 @@ export class Episode {
  }
  tap(x,y){
   if(this.choice==='finish'){
-   if(x>=377&&x<480&&y>334&&y<430)this.pick(0)
-   else if(x>=480&&x<610&&y>340&&y<502)this.pick(1)
+   if(x>=298&&x<480&&y>336&&y<465)this.pick(0)
+   else if(x>=480&&x<700&&y>348&&y<535)this.pick(1)
    return
   }
   if(this.ended||this.choice||this.recover>0)return
@@ -412,7 +429,9 @@ export class Episode {
    case 'gate':this.enter('gate');break
    case 'indoor':this.cue('door');this.enter('indoor');break
    case 'indoors':fx('double');this.enter('deliver');break
-   case 'deliver':this.room.endCookie('deliver');this.stopLine();this.cue('breath');this.moment('landing',1.3,done('placed'));break
+   case 'deliver':
+    this.room.endCookie('deliver');this.stopLine();this.cue('breath')
+    this.moment('landing',1.62,done('placed'));break
   }
  }
  restore(){
@@ -516,14 +535,20 @@ export class Episode {
    return
   }
   if(this.cut){
-   if(hit){this.finishCut(true);return}
+   if(hit){this.skip();return}
    this.cut.t+=dt
+   if(this.cut.id==='landing'&&this.cut.t>=.86&&this.cut.t-dt<.86)this.cue('place')
    if(this.cut.t>=this.cut.duration)this.finishCut()
    return
   }
   if(this.step==='splash'||this.step==='hug'){
    if(hit){this.skip();return}
-   if(this.step==='hug'&&this.age>=2.41&&this.age-dt<2.41){this.sound('laugh');this.line('媽媽，我依家真係騰唔出手喇！',2.8)}
+   if(this.step==='hug'&&this.age>=2.41&&this.age-dt<2.41){
+    this.sound('laugh')
+    const packet=this.flags.cookie
+    this.line(packet?.at==='hidden'?(packet.covered?'好彩頭先用腳遮咗包餅乾！':'糟糕！邊隻手遮住包餅乾呀？'):'媽媽，我依家真係騰唔出手喇！',2.75)
+   }
+   if(this.step==='hug'&&this.age>=3.18&&this.age-dt<3.18&&this.flags.cookie?.at==='hidden'&&!this.flags.cookie.covered)this.sound('paper')
    // On the second ending, leave the laugh alone before the final chord.
    // The splash film already has this chord on its native soundtrack.
    if(this.step==='hug'&&this.age>=4.45&&this.age-dt<4.45)this.audio.phrase?.('curtain')
@@ -531,7 +556,8 @@ export class Episode {
    return
   }
   if(this.step==='placed'){
-   if(hit||this.age>=3.18)this.enter('decide')
+   if(!hit&&this.age>=.67&&this.age-dt<.67)this.cue('proud')
+   if(hit||this.age>=4.88){this.stopLine();this.enter('decide')}
    return
   }
   if(this.recover>0){this.recover-=dt;return}
@@ -579,12 +605,13 @@ export class Episode {
   return {carry,mood,look:this.step==='decide'?(this.selection?1:.34):this.lookEnd>t?Math.sign(this.lookAt-this.p.x):this.step==='sprint'?1:0,
    speaking:this.speaking('shin'),gesture:this.step==='placed'?'boast':this.step==='decide'?(this.selection?'spread':'point'):'',
    shoes:this.place!=='room'&&this.step!=='shoes',tilt:!calm?-.14:this.step==='lost'?.09:0,
-   slosh:this.water.level,danger:max(this.water.danger,this.water.splash>0?.91:0)}
+   slosh:this.water.level,curd:this.water.curd,danger:max(this.water.danger,this.water.splash>0?.91:0)}
  }
  render(g){
   g.save();g.lineJoin='round';g.lineCap='round'
-  if(ends.has(this.step))finale(g,this.assets,this.branch||this.step,min(this.age,7.1)*(this.step==='photo'?0:1)+(this.step==='photo'?7.1:0))
+  if(ends.has(this.step))finale(g,this.assets,this.branch||this.step,min(this.age,7.1)*(this.step==='photo'?0:1)+(this.step==='photo'?7.1:0),this.flags.cookie)
   else if(this.cut)renderMoment(g,this)
+  else if(this.step==='placed'||this.step==='decide')renderDelivery(g,this)
   else{
    if(this.place==='room')this.room.render(g)
    else renderStreet(g,this)

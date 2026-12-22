@@ -2,9 +2,9 @@
 <html lang="zh-HK">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171921"><meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="application-name" content="春日部的午後 V15">
-<title>春日部的午後｜買豆腐呀！</title>
-<link rel="preload" as="image" href="tatami.webp"><link rel="stylesheet" href="style.css?v=15"><link rel="icon" href="data:,">
+<meta name="application-name" content="春日部的午後 V16">
+<title>春日部的午後 V16｜買豆腐呀！</title>
+<link rel="preload" as="image" href="tatami.webp"><link rel="stylesheet" href="style.css?v=16.1"><link rel="icon" href="data:,">
 </head>
 <body>
 <svg hidden xmlns="http://www.w3.org/2000/svg">
@@ -24,7 +24,11 @@
     <button type="button" data-voice="zh" aria-label="試聽及選擇國語" aria-pressed="false" disabled>國語</button>
    </div>
    <div id="beginWrap">
-    <div id="row"><button disabled id="begin">準備中…</button><button id="fresh" hidden>重新出發</button><button disabled id="theatre">客廳小劇場</button></div>
+    <div id="row">
+     <button id="trial" class="cta" disabled><span>V16</span><b>豆腐試玩</b></button>
+     <button disabled id="begin">完整故事</button><button id="fresh" hidden>重新出發</button>
+     <button disabled id="theatre">客廳小劇場</button>
+    </div>
    <p id="help">推控制桿走動，輕點人物或物件互動</p></div>
   </section>
   <div id="toolbar">
@@ -33,6 +37,7 @@
    <button id="hold" aria-label="暫停" title="暫停"><svg><use href="#pause"/></svg></button>
   </div>
   <div id="game">
+    <button id="skip" hidden>略過<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l10 7-10 7z" fill="currentColor" stroke="none"/><path d="M18 5v14"/></svg></button>
     <button id="objective" hidden><span id="num"></span><b></b></button>
     <div id="choices" hidden role="group">
       <strong></strong>
@@ -63,7 +68,7 @@
    <div class="extras"><button id="repeat">由頭再玩</button><button id="home">主畫面</button><button id="assist">自動協助</button></div>
   </dialog>
 </main>
-<div id="turn"><svg viewBox="0 0 84 84" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"><rect x="6" y="24" width="72" height="42" rx="8"/><path d="M67 39v12 M23 14q21-19 40-2m-10 3h12v-11"/></svg>請把手機橫放</div>
+<div id="turn"><svg viewBox="0 0 84 84" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"><rect x="6" y="24" width="72" height="42" rx="8"/><path d="M67 39v12 M23 14q21-19 40-2m-10 3h12v-11"/></svg>請把手機橫放，開始買豆腐</div>
 <dialog id="prints" aria-label="沿途相片">
  <figure><img draggable="false" alt="本次遊戲的紀念相片">
   <footer><span>春日部　'97</span><figcaption aria-live="polite"></figcaption><output></output></footer>
@@ -73,7 +78,7 @@
  <button data-next aria-label="下一張"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
 </dialog>
 <noscript>請啟用 JavaScript。</noscript>
-<script type="importmap">{"imports":{"./album15.js":"./album15.js?v=15","./audio.js":"./audio.js?v=15","./basin.js":"./basin.js?v=15","./bridge12.js":"./bridge12.js?v=15","./cafe12.js":"./cafe12.js?v=15","./cels.js":"./cels.js?v=15","./cookie15.js":"./cookie15.js?v=15","./crt.js":"./crt.js?v=15","./cueC.js":"./cueC.js?v=15","./dash12.js":"./dash12.js?v=15","./endingC.js":"./endingC.js?v=15","./episode.js":"./episode.js?v=15","./feature.js":"./feature.js?v=15","./floor.js":"./floor.js?v=15","./foldingScreen.js":"./foldingScreen.js?v=15","./hall.js":"./hall.js?v=15","./home12.js":"./home12.js?v=15","./map12.js":"./map12.js?v=15","./market12.js":"./market12.js?v=15","./mom.js":"./mom.js?v=15","./move.js":"./move.js?v=15","./neighbours.js":"./neighbours.js?v=15","./paintC.js":"./paintC.js?v=15","./park12.js":"./park12.js?v=15","./play.js":"./play.js?v=15","./propsC.js":"./propsC.js?v=15","./recordings.js":"./recordings.js?v=15","./reel12.js":"./reel12.js?v=15","./reverseKid.js":"./reverseKid.js?v=15","./route.js":"./route.js?v=15","./run12.js":"./run12.js?v=15","./shin.js":"./shin.js?v=15","./shotsC.js":"./shotsC.js?v=15","./shoulder.js":"./shoulder.js?v=15","./soundtrack.js":"./soundtrack.js?v=15","./steps.js":"./steps.js?v=15","./table.js":"./table.js?v=15","./toys12.js":"./toys12.js?v=15","./vendor12.js":"./vendor12.js?v=15","./viewport15.js":"./viewport15.js?v=15","./views.js":"./views.js?v=15","./water.js":"./water.js?v=15"}}</script>
-<script type="module" src="main.js?v=15"></script>
+<script type="importmap">{"imports":{"./delivery16.js":"./delivery16.js?v=16.1","./doorstep16.js":"./doorstep16.js?v=16.1","./album15.js":"./album15.js?v=16.1","./audio.js":"./audio.js?v=16.1","./basin.js":"./basin.js?v=16.1","./bridge12.js":"./bridge12.js?v=16.1","./cafe12.js":"./cafe12.js?v=16.1","./cels.js":"./cels.js?v=16.1","./cookie15.js":"./cookie15.js?v=16.1","./crt.js":"./crt.js?v=16.1","./cueC.js":"./cueC.js?v=16.1","./dash12.js":"./dash12.js?v=16.1","./endingC.js":"./endingC.js?v=16.1","./episode.js":"./episode.js?v=16.1","./feature.js":"./feature.js?v=16.1","./floor.js":"./floor.js?v=16.1","./foldingScreen.js":"./foldingScreen.js?v=16.1","./hall.js":"./hall.js?v=16.1","./home12.js":"./home12.js?v=16.1","./map12.js":"./map12.js?v=16.1","./market12.js":"./market12.js?v=16.1","./mom.js":"./mom.js?v=16.1","./move.js":"./move.js?v=16.1","./neighbours.js":"./neighbours.js?v=16.1","./paintC.js":"./paintC.js?v=16.1","./park12.js":"./park12.js?v=16.1","./play.js":"./play.js?v=16.1","./propsC.js":"./propsC.js?v=16.1","./recordings.js":"./recordings.js?v=16.1","./reel12.js":"./reel12.js?v=16.1","./reverseKid.js":"./reverseKid.js?v=16.1","./route.js":"./route.js?v=16.1","./run12.js":"./run12.js?v=16.1","./shin.js":"./shin.js?v=16.1","./shotsC.js":"./shotsC.js?v=16.1","./shoulder.js":"./shoulder.js?v=16.1","./soundtrack.js":"./soundtrack.js?v=16.1","./steps.js":"./steps.js?v=16.1","./table.js":"./table.js?v=16.1","./toys12.js":"./toys12.js?v=16.1","./vendor12.js":"./vendor12.js?v=16.1","./viewport15.js":"./viewport15.js?v=16.1","./views.js":"./views.js?v=16.1","./water.js":"./water.js?v=16.1"}}</script>
+<script type="module" src="main.js?v=16.1"></script>
 </body>
 </html>

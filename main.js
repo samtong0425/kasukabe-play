@@ -1,7 +1,7 @@
 import {photoBook} from './album15.js'
 import {frameViewport,actorOnScreen,overlaps,projectedHit,scopeOf,deflect} from './viewport15.js'
 import {loadViews} from './views.js'
-import {checkpoint} from './episode.js'
+import {checkpoint,newTrial} from './episode.js'
 import {Feature,activityNames} from './feature.js'
 import {makeReel} from './reel12.js'
 import {places,labels,beats,decisions,saveKey} from './route.js'
@@ -17,16 +17,21 @@ let ax=0,ay=0,drag=null,finger=null,contextLabel='',showUntil=-1,message=''
 const held=new Set(), assets={bg},actionButton=$('#action')
 let pressing=null,keyAction=null,perimeter=null
 const movie=makeReel()
-const theatre=$('#theatre'),objective=$('#objective'),choices=$('#choices'),credits=$('#credits')
+const trial=$('#trial'),theatre=$('#theatre'),objective=$('#objective'),choices=$('#choices'),credits=$('#credits')
 const options=[...choices.querySelectorAll('button')]
 const book=photoBook($('#memories'),$('#prints'),()=>audio.fx('paper'))
 const tapes=[...credits.querySelectorAll('[data-tape]')]
 let mode='title',askAgain=false,lastChoice='',lastCredit='',artReady=false
+const tryLabels=['豆腐檔','門前','玄關','客廳']
+function trialPart(){
+ return r.step==='next'?0:r.step==='gate'?1:r.step==='indoor'?2:3
+}
 function ready(){
- const s=checkpoint()
+ const s=checkpoint(),sample=checkpoint(true)
  $('#fresh').hidden=!s?.flags.delivered
- label('#begin',s?(s.flags.delivered?'重看結局':'繼續買豆腐'):'開始買豆腐')
- label('#help',s?(s.flags.delivered?'已送達豆腐，可重玩最後一幕或重新出發':'第 '+beats[s.step][0]+' 幕　'+(activityNames[s.flags.play?.id]||beats[s.step][2])):'推控制桿或點地面走動　·　輕點人物和物件互動')
+ label('#begin',s?(s.flags.delivered?'重看結局':'繼續故事'):'完整故事')
+ label('#trial b',sample&&sample.flags.finishTime==null?'繼續試玩':'豆腐試玩')
+ label('#help',sample&&sample.flags.finishTime==null?'試玩進度已保留　·　完整故事另行存檔':'從豆腐檔直接出發　·　試玩不會改動故事進度')
 }
 function episodeTime(){
  const sec=Math.floor(r.flags.finishTime??r.elapsed)
@@ -34,8 +39,12 @@ function episodeTime(){
 }
 function chapterUI(){
  const ep=mode==='story'
+ const preview=ep&&r.flags.trial
+ const acting=ep&&r.step==='placed'
+ stage.classList.toggle('delivery',acting)
+ $('#skip').hidden=!(ep&&(r.cut||r.reel||acting||['splash','hug'].includes(r.step)))
  $('#timer').hidden=ep
- objective.hidden=!ep||!!r.shot
+ objective.hidden=!ep||!!r.shot||acting
  credits.hidden=!ep||!r.ended
  choices.hidden=!ep||!r.choice
  stage.classList.toggle('question',!choices.hidden)
@@ -49,8 +58,9 @@ function chapterUI(){
   objective.style.setProperty('--complete',String(q))
  }
  if(!ep)return
- label('#num',r.chapter+' / 8')
- label('#objective b',r.name)
+ label('#num',preview?tryLabels[trialPart()]:'豆腐篇')
+ label('#allAgain',preview?'再試一次':'重新出發')
+ label('#objective b',preview&&!r.mini?'':r.name)
  objective.title=r.task
  if(r.choice){
   if(lastChoice!==r.choice){
@@ -79,7 +89,7 @@ function chapterUI(){
    b.textContent=b.disabled?'未解鎖':key==='splash'?'飛來的豆腐':'忙碌的雙手'
    b.classList.toggle('active',key===r.branch)
   }
-  label('.success span', (both?'兩個結局都看過了':'結局相簿　1 / 2')+'　·　'+episodeTime())
+  label('.success span', (r.branch==='hug'?'另一種收結':'飛來的豆腐')+'　·　'+(both?'2 / 2':'1 / 2')+'　·　'+episodeTime())
  }
 }
 function showMenu(){
@@ -91,13 +101,14 @@ function showMenu(){
  $('#assist').hidden=!ep
  if(ep){
   label('#assist','協助　'+(r.flags.support?'自動':'關閉'))
-  $('#progress').replaceChildren(...labels.map((v,i)=>{
+  const part=r.flags.trial?trialPart():r.chapter-1
+  $('#progress').replaceChildren(...(r.flags.trial?tryLabels:labels).map((v,i)=>{
    const dot=document.createElement('span')
-   dot.className=i<r.chapter-1?'past':i===r.chapter-1?'now':''
+   dot.className=i<part?'past':i===part?'now':''
    dot.textContent=i+1;dot.title=v;return dot
   }))
  }
- askAgain=false;label('#repeat','由頭再玩')
+ askAgain=false;label('#repeat',ep&&r.flags.trial?'由豆腐檔再試':'由頭再玩')
 }
 function titleScreen(){
  movie.stop();movie.freeze(false);clearPad();audio.reset();audio.pause(false);testing=false;hold=false
@@ -261,7 +272,7 @@ function pause(reason=''){
  advance();clearPad()
  if(mode==='story'&&r.mini)r.save()
  movie.freeze(true);hold=true;audio.pause(true)
- showMenu();label('#feedback',reason||(mode==='story'?(r.storage?'已玩 '+episodeTime()+'　進度儲存在此瀏覽器':'此瀏覽器未能儲存進度'):fps()||'可切換配音或試聽'))
+ showMenu();label('#feedback',reason||(mode==='story'?(r.storage?'已玩 '+episodeTime()+(r.flags.trial?'　試玩進度獨立儲存':'　進度儲存在此瀏覽器'):'此瀏覽器未能儲存進度'):fps()||'可切換配音或試聽'))
  menu.showModal()
 }
 function resume(){
@@ -303,7 +314,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause('已�
 window.addEventListener('blur',()=>{clearPad();pause('已暫停，點「繼續玩」返回')})
 window.addEventListener('pagehide',()=>pause())
 async function start(){
- if(!artReady||begin.disabled)return
+ if(!artReady||begin.disabled||!r.title)return
  const s=checkpoint()
  if(s&&!assets.waitForScene(s.step,s.flags)){
   begin.disabled=true;label('#begin','載入街景中…')
@@ -316,8 +327,38 @@ async function start(){
  beginPlay('story',s)
 }
 begin.onclick=start
+// Resolve the three plates used by the short route without waiting for a
+// park, market or café download. Recover in place if a request fails.
+let samplePending=false
+async function startTrial(){
+ if(!artReady||!r.title||trial.disabled||portrait.matches||samplePending)return
+ audio.unlock()
+ const previous=r
+ samplePending=true;trial.disabled=true
+ label('#trial b','準備中…')
+ try{
+  await Promise.all(['estate','gate','entry'].map(readPlate))
+  if(r!==previous||!r.title)return
+  const s=checkpoint(true)
+  beginPlay('story',s&&s.flags.finishTime==null?s:newTrial())
+ }catch(err){
+  if(r===previous){
+   label('#trial b','再試一次')
+   label('#help','未能載入街景。請檢查連線，再點「再試一次」。')
+  }
+ }finally{samplePending=false;trial.disabled=false}
+}
+trial.onclick=startTrial
+$('#skip').onclick=()=>{
+ if(!atPlay()||mode!=='story')return
+ clearPad()
+ if(r.reel)r.finishFilm()
+ else r.skip()
+ c.focus({preventScroll:true});paint()
+}
 function freshRun(){
  if(!artReady||portrait.matches)return
+ if(mode==='story'&&r.flags.trial){beginPlay('story',newTrial());return}
  try{localStorage.removeItem(saveKey)}catch{}
  beginPlay('story')
 }
@@ -473,12 +514,12 @@ window.onkeydown=e=>{
  if(/^Arrow|^Key[WASD]$/.test(k)){
   e.preventDefault()
   if(e.repeat)return
-  if(r.title)start()
+  if(r.title){startTrial();return}
   advance();held.add(k)
  }else if(['Enter','Space','KeyE'].includes(k)){
   e.preventDefault()
   if(!e.repeat&&!pressing&&!keyAction){
-   if(r.title){start();return}
+   if(r.title){startTrial();return}
    advance();keyAction={owner:scopeOf(r),id:k};strike(keyAction)
   }
  }
@@ -494,9 +535,15 @@ async function image(src){
  const im=new Image();im.src=src
  await im.decode();return im
 }
+const plateRequests=new Map()
 async function readPlate(key){
- if(!assets[key])assets[key]=await image((['partition','run12','dash12'].includes(key)?'':'places/')+key+'.webp')
- return assets[key]
+ if(assets[key])return assets[key]
+ if(!plateRequests.has(key)){
+  const src=(['partition','run12','dash12'].includes(key)?'':'places/')+key+'.webp'
+  const request=image(src).then(im=>assets[key]=im).finally(()=>plateRequests.delete(key))
+  plateRequests.set(key,request)
+ }
+ return plateRequests.get(key)
 }
 function preloadStreet(){
  if(!pendingStreet)pendingStreet=Promise.allSettled(streetKeys.map(readPlate)).then(()=>{
@@ -514,15 +561,16 @@ try{
  await Promise.all([bg.decode(),loadProps(),loadViews(src=>src==='partition.webp'?readPlate('partition'):image(src))])
  r=new Room(bg,audio);fit();requestAnimationFrame(frame)
  theatre.disabled=false
+ artReady=true;trial.disabled=false;ready()
  const s=checkpoint()
  const remote=s&&beats[s.step]?.[1]!=='room'
  if(remote)label('#begin','載入街景中…')
- else{artReady=true;begin.disabled=false;ready()}
+ else begin.disabled=false
  audio.ready.then(()=>{for(const el of voiceBtns)el.disabled=false})
  if(!s)movie.prime('horn',audio.language)
  const loaded=await preloadStreet()
  if(remote){
-  artReady=true;begin.disabled=false;ready()
+  begin.disabled=false;if(r.title)ready()
   if(!loaded){label('#begin','再試一次');label('#help','街景暫時未能載入，已保留進度。')}
  }
 }catch(err){

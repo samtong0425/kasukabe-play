@@ -57,20 +57,26 @@ export class Acting {
  stop(dt,w,z){
   if(this.walk){
    this.landing=this.absoluteFeet.map(f=>local(f,w,z)).sort((a,b)=>a.x-b.x)
+   // First catch on the travelling foot, then collect the support foot.
+   // If both heels are down, move the one farther from its rest mark first.
+   const [l,r]=this.landing
+   this.firstDown=l.lift===r.lift?Number(Math.abs(l.x+52)<Math.abs(r.x-55)):Number(l.lift<r.lift)
    this.end={hips:this.hips,bob:this.bob,lean:this.lean,swing:this.swing,shift:this.shift,pace:this.pace,reach:this.reach,phase:this.phase}
    this.rest=0
   }
   this.walk=false;this.running=false;this.phase=this.stride=0
   this.rest+=dt
   if(this.end){
-   const q=ease(this.rest/.142)
+   const q=ease(this.rest/.168)
    this.feet=this.landing.map((f,i)=>{
     const s=i?1:-1
-    const k=ease((this.rest-(f.lift>1?0:.022))/.118)
-    return foot(s,lerp(f.x,s>0?55:-52,k),f.y*(1-k),f.lift*(1-k)+7*Math.sin(k*Math.PI))
+    const k=i===this.firstDown?ease(this.rest/.092):ease((this.rest-.092)/.076)
+    const target=s>0?55:-52
+    const rise=Math.min(7,Math.hypot(f.x-target,f.y)*.13)
+    return foot(s,lerp(f.x,target,k),f.y*(1-k),f.lift*(1-k)+rise*Math.sin(k*Math.PI))
    })
    this.hips=lerp(this.end.hips,50,q)
-   this.bob=this.end.bob*(1-q)-3.2*Math.sin(q*Math.PI)
+   this.bob=this.end.bob*(1-q)-4.8*Math.sin(q*Math.PI)
    this.pace=this.end.pace*(1-q);this.reach=this.end.reach*(1-q)
    this.lean=this.end.lean*(1-q);this.swing=this.end.swing*(1-q);this.shift=this.end.shift*(1-q)
    if(q===1){
