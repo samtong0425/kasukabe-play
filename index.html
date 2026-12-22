@@ -1,85 +1,18 @@
 <!doctype html>
-<html lang="zh-HK">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#171921"><meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="application-name" content="春日部的午後 V16.3">
-<title>春日部的午後 V16.3｜買豆腐呀！</title>
-<link rel="preload" as="image" href="tatami.webp"><link rel="stylesheet" href="style.css?v=16.3"><link rel="icon" href="data:,">
-</head>
-<body>
-<svg hidden xmlns="http://www.w3.org/2000/svg">
-<symbol id="sound" viewBox="0 0 32 32"><path d="M5 12h5l7-6v20l-7-6H5z" fill="currentColor" stroke="none"/><path d="M21 11q5 5 0 10m4-14q9 9 0 18" /></symbol>
-<symbol id="off" viewBox="0 0 32 32"><path d="M5 12h5l7-6v20l-7-6H5z" fill="currentColor" stroke="none"/><path d="M21 12l8 8m0-8-8 8"/></symbol>
-<symbol id="pause" viewBox="0 0 32 32"><path d="M11 8v16M21 8v16" stroke-width="6"/></symbol>
-<symbol id="restart" viewBox="0 0 32 32"><path d="M7 9a11 11 0 1 1 -1.5 11M6 4v7h7" stroke-width="3.5"/></symbol>
-<symbol id="hand" viewBox="0 0 40 40"><path d="M14 20V6c0-5 6-5 6 0v10-4c0-5 6-5 6 0v5-3c0-4 6-4 6 0v5-2c0-4 5-3 5 1v9Q36 38 25 38Q16 38 10 30L4 20c-1-4 2-7 5-4l5 5Z" fill="#fff4d4" stroke="#5c3322" stroke-width="2.4"/></symbol>
-</svg>
-<main id="stage" class="title" aria-label="春日部的午後，買豆腐呀">
-  <canvas width="1440" height="810" tabindex="0" aria-label="買豆腐呀。推控制桿、方向鍵或輕點地面走動。輕點人物及物件互動。"></canvas>
-  <section id="intro">
-   <img alt="春日部的午後　買豆腐呀！" src="logo.svg" id="titleArt">
-   <div id="voices" role="group" aria-label="試聽及選擇美冴的原聲">
-    <span>試聽配音</span>
-    <button type="button" data-voice="ja" aria-label="試聽及選擇日語" aria-pressed="true" disabled>日語</button>
-    <button type="button" data-voice="zh" aria-label="試聽及選擇國語" aria-pressed="false" disabled>國語</button>
-   </div>
-   <div id="beginWrap">
-    <div id="row">
-     <button disabled id="begin">開始豆腐篇</button>
-     <button id="trial" disabled><b>短篇</b></button><button id="fresh" hidden>重新出發</button>
-     <button disabled id="theatre">客廳小劇場</button>
-    </div>
-   <p id="help">推控制桿走動，輕點人物或物件互動</p></div>
-  </section>
-  <div id="toolbar">
-   <button id="lang" aria-label="切換配音" title="切換配音">日語</button>
-   <button id="mute" aria-label="靜音" title="靜音"><svg><use href="#sound"/></svg></button>
-   <button id="hold" aria-label="暫停" title="暫停"><svg><use href="#pause"/></svg></button>
-  </div>
-  <div id="game">
-    <button id="skip" hidden>略過<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l10 7-10 7z" fill="currentColor" stroke="none"/><path d="M18 5v14"/></svg></button>
-    <button id="objective" hidden><span id="num"></span><b></b></button>
-    <div id="choices" hidden role="group">
-      <strong></strong>
-      <div><button><span></span><small></small></button><button><span></span><small></small></button></div>
-    </div>
-    <section id="credits" hidden>
-      <div class="success"><b>豆腐送到家了！</b><span></span></div>
-      <div class="photos"><button data-tape="splash">飛來的豆腐</button><button id="memories" hidden aria-haspopup="dialog">沿途相片</button><button data-tape="hug">忙碌的雙手</button></div>
-      <details id="timings"><summary>通關分段時間</summary><div id="timingRows"></div></details>
-      <div class="replays"><button id="explore">回到客廳</button><button id="wander">自由散步</button><button id="other">重玩結局</button><button id="allAgain">重新出發</button><button id="finishHome">主畫面</button></div>
-    </section>
-   <aside id="timer"><button id="again" aria-label="重播小劇場"><svg><use href="#restart"/></svg><span>重播</span></button><div id="film"><b>客廳篇</b><time>0:20</time><div><i></i></div></div></aside>
-   <div id="sub" aria-live="polite"></div>
-   <span id="notice" role="status"></span>
-   <div id="pad" role="group" aria-label="八向控制桿">
-    <svg viewBox="0 0 132 132" aria-hidden="true"><circle cx="66" cy="66" r="62" fill="#262631" fill-opacity=".42" stroke="#fffce9" stroke-width="2.4"/><circle cx="66" cy="66" r="43" fill="#211b2c" fill-opacity=".18" stroke="#fffce9" stroke-opacity=".5" stroke-width="1.5"/>
-     <path id="arw" d="M54 20L66 9l12 11z" fill="#fff8db" stroke="#332d36" stroke-width="1.7" stroke-linejoin="round"/>
-     <use href="#arw" transform="rotate(90 66 66)"/><use href="#arw" transform="rotate(180 66 66)"/><use href="#arw" transform="rotate(270 66 66)"/>
-    </svg><div id="thumb"></div>
-   </div>
-   <button id="action" aria-label="互動"><svg><use href="#hand"/></svg><span>回應</span></button>
-  </div>
-  <dialog id="menu" aria-labelledby="pauseTitle">
-   <h1 id="pauseTitle">休息一下</h1>
-   <p id="goal"></p><p id="tip"></p><div id="progress" hidden></div>
-   <div id="settings"><button id="toggleLang">配音　日語</button><button id="test">試聽</button><button id="music" aria-label="遊戲配樂，過場原聲保留" aria-pressed="true">經典配樂　開</button></div>
-   <p id="feedback" role="status"></p>
-   <button class="cta" id="resume">繼續玩</button>
-   <div class="extras"><button id="repeat">由頭再玩</button><button id="home">主畫面</button><button id="assist">自動協助</button><button id="stroll" hidden>附近散步</button></div>
-  </dialog>
-</main>
-<div id="turn"><svg viewBox="0 0 84 84" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"><rect x="6" y="24" width="72" height="42" rx="8"/><path d="M67 39v12 M23 14q21-19 40-2m-10 3h12v-11"/></svg>請把手機橫放，開始買豆腐</div>
-<dialog id="prints" aria-label="沿途相片">
- <figure><img draggable="false" alt="本次遊戲的紀念相片">
-  <footer><span>春日部　'97</span><figcaption aria-live="polite"></figcaption><output></output></footer>
- </figure>
- <button data-close autofocus aria-label="返回結局相簿">×</button>
- <button data-prev aria-label="上一張"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
- <button data-next aria-label="下一張"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
-</dialog>
-<noscript>請啟用 JavaScript。</noscript>
-<script type="importmap">{"imports":{"./story163.js":"./story163.js?v=16.3","./neighbourhood162.js":"./neighbourhood162.js?v=16.3","./delivery16.js":"./delivery16.js?v=16.3","./doorstep16.js":"./doorstep16.js?v=16.3","./album15.js":"./album15.js?v=16.3","./audio.js":"./audio.js?v=16.3","./basin.js":"./basin.js?v=16.3","./bridge12.js":"./bridge12.js?v=16.3","./cafe12.js":"./cafe12.js?v=16.3","./cels.js":"./cels.js?v=16.3","./cookie15.js":"./cookie15.js?v=16.3","./crt.js":"./crt.js?v=16.3","./cueC.js":"./cueC.js?v=16.3","./dash12.js":"./dash12.js?v=16.3","./endingC.js":"./endingC.js?v=16.3","./episode.js":"./episode.js?v=16.3","./feature.js":"./feature.js?v=16.3","./floor.js":"./floor.js?v=16.3","./foldingScreen.js":"./foldingScreen.js?v=16.3","./hall.js":"./hall.js?v=16.3","./home12.js":"./home12.js?v=16.3","./map12.js":"./map12.js?v=16.3","./market12.js":"./market12.js?v=16.3","./mom.js":"./mom.js?v=16.3","./move.js":"./move.js?v=16.3","./neighbours.js":"./neighbours.js?v=16.3","./paintC.js":"./paintC.js?v=16.3","./park12.js":"./park12.js?v=16.3","./play.js":"./play.js?v=16.3","./propsC.js":"./propsC.js?v=16.3","./recordings.js":"./recordings.js?v=16.3","./reel12.js":"./reel12.js?v=16.3","./reverseKid.js":"./reverseKid.js?v=16.3","./route.js":"./route.js?v=16.3","./run12.js":"./run12.js?v=16.3","./shin.js":"./shin.js?v=16.3","./shotsC.js":"./shotsC.js?v=16.3","./shoulder.js":"./shoulder.js?v=16.3","./soundtrack.js":"./soundtrack.js?v=16.3","./steps.js":"./steps.js?v=16.3","./table.js":"./table.js?v=16.3","./toys12.js":"./toys12.js?v=16.3","./vendor12.js":"./vendor12.js?v=16.3","./viewport15.js":"./viewport15.js?v=16.3","./views.js":"./views.js?v=16.3","./water.js":"./water.js?v=16.3"}}</script>
-<script type="module" src="main.js?v=16.3"></script>
-</body>
-</html>
+<html lang="zh-HK"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>春日部的午後 ｜ 五個小故事 · V17</title>
+<meta name="theme-color" content="#1d3036"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,"><link rel="preload" as="image" href="places/gate.webp">
+<link rel="stylesheet" href="v17/screen.css?v=17.0">
+</head><body>
+<main id="stage">
+<canvas id="game" width="1440" height="810" tabindex="0" aria-label="春日部的午後。推控制桿或點地面走動，點人物或物件互動。鍵盤方向鍵或 WASD 移動，空白鍵互動，Esc 暫停。"></canvas>
+<section id="top" hidden><button id="goal" aria-label="查看提示"><small></small><strong></strong><span></span></button><button id="skip" hidden>略過</button></section>
+<div id="sub" role="status" hidden></div>
+<nav id="nav" hidden><button id="sound" aria-label="切換聲音"></button><button id="pause" aria-label="暫停及選篇"></button></nav>
+<div id="controls" hidden><div id="pad" role="group" aria-label="控制桿"><i></i></div><button id="act">互動</button></div>
+<div id="modal" hidden><section id="paper" role="dialog" aria-modal="true"></section></div>
+<div id="load">春日部的午後<small>正在準備五個故事…</small></div>
+</main><div id="rotate">橫向遊玩畫面較大</div>
+<script type="module" src="v17/game.js?v=17.0"></script></body></html>
