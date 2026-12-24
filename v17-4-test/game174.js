@@ -10672,7 +10672,7 @@ function pick(shot, x, y, free = !1) {
 
 // v174/media174.js
 function mediaPool() {
-  let files = /* @__PURE__ */ new Map(), idle = [], busy = /* @__PURE__ */ new Set(), quick = /* @__PURE__ */ new Map(), actions2 = ["click", "landing174", "slide174"], warming = !1;
+  let files = /* @__PURE__ */ new Map(), idle = [], busy = /* @__PURE__ */ new Set(), quick = /* @__PURE__ */ new Map(), beds = /* @__PURE__ */ new Set(["fan", "summer", "road", "leaves", "shop", "daily171", "garden174"]), actions2 = ["click", "landing174", "slide174"], warming = !1;
   function save2(key2, bytes, at7, first, count) {
     files.set(key2, { bytes, at: at7, first, count }), warming && actions2.includes(key2) && warm2();
   }
@@ -10703,7 +10703,7 @@ function mediaPool() {
     if (cached && !busy.has(cached) && !cached.error)
       return busy.add(cached), cached;
     let el2 = idle.pop() || new Audio();
-    return el2.preload = "auto", el2.src = url(key2, from2, until), busy.add(el2), el2;
+    return el2.preload = "auto", el2.src = url(key2, from2, until), beds.has(key2) && !from2 && !until && !quick.has(key2) && quick.set(key2, el2), busy.add(el2), el2;
   }
   function release3(el2) {
     if (busy.delete(el2)) {
@@ -10978,7 +10978,7 @@ function createAudio({ takes = dialogue, language = "ja" } = {}) {
           } catch {
           }
         };
-        el2.onloadedmetadata = seek;
+        el2.readyState >= 1 ? seek() : el2.onloadedmetadata = seek;
       }
       el2.onplaying = start2, el2.onerror = () => fail({ name: "MediaError" }), el2.onended = () => {
         valid3() && (stop2(j), duck());
@@ -17129,7 +17129,7 @@ function stop() {
   travel3 = !1, practice = "", garden3 = !1, lead = "", clear(), play2?.dispose?.(), parentStory?.dispose?.(), parentStory = null, beforeWalk = null, play2 = null, reel = null, time = 0, since = 0, kidState = null, part = 0, lapse = -1, fade4 = 0.25, pendingSave = !1, guide2.start(), sayEnd = helpEnd = 0, alertSound = !1, audio.reset(), ducked = !1, audio.duckMusic(!1), mood = "", close2();
 }
 function menu() {
-  stop(), index = -1, audio.environment("room"), score("calm");
+  stop(), index = -1, backup.enabled || (audio.environment("room"), score("calm"));
 }
 function lobby() {
   let back3 = travel3;
