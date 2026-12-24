@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123e35">
+  <link rel="icon" href="data:,">
+  <title>豆腐回家記 · V18.1 效能測試</title>
+  <script type="module" crossorigin src="./assets/index-usTSu2uR.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Dks2VzHt.css">
+</head>
+<body>
+  <main>
+    <section id="viewer" aria-labelledby="title">
+      <header><span>春日部的午後</span><span>V18.1</span></header>
+      <h1 id="title">豆腐回家記 <span>效能測試</span></h1>
+      <div class="screen">
+        <div id="stage"><img src="./places/market.webp" alt="豆腐回程的菜檔街景" width="1440" height="810"></div>
+        <canvas id="basin" width="204" height="120" aria-hidden="true" hidden></canvas>
+      </div>
+      <div class="meta"><span>菜檔 · 跑步隊</span><span>1440 × 810</span></div>
+    </section>
+    <section class="panel">
+      <div id="intro">
+        <h2>這部手機跑得多流暢？</h2>
+        <p>三個版本會自動重播相同路線。請保持此頁開啟，期間毋須操作。</p>
+      </div>
+      <div id="progress" hidden>
+        <div class="line"><h2 id="part"></h2><b id="counter"></b></div>
+        <progress id="meter" max="1" value="0" aria-label="測試進度"></progress>
+      </div>
+      <p id="status" role="status" aria-live="polite" hidden></p>
+      <div id="results" hidden>
+        <h2 id="reportTitle" tabindex="-1">測試結果</h2>
+        <p class="caption">各次測量的中位數</p>
+        <div id="summary"></div>
+        <details id="breakdown"><summary>分場景結果及引擎啟動時間</summary><div id="scenes"></div></details>
+        <div class="actions">
+          <button id="copy" class="primary">複製結果</button>
+          <button id="save">下載 JSON</button>
+        </div>
+        <p id="feedback" role="status" hidden></p>
+        <textarea id="manual" aria-label="可長按複製測試結果" rows="5" readonly hidden></textarea>
+      </div>
+      <button id="start" class="primary">開始測試 <small>約 55 秒</small></button>
+      <p class="note" id="privacy">結果只在本機顯示，不會自動上傳。</p>
+      <div id="versions">
+        <div><b>A</b><span>V18 原版</span><small>上限約 30 FPS</small></div>
+        <div><b>B</b><span>Canvas 2D</span><small>目標 60 FPS</small></div>
+        <div><b>C</b><span>PixiJS 8 · WebGL</span><small>目標 60 FPS</small></div>
+      </div>
+      <details id="info">
+        <summary>怎樣看數據？</summary>
+        <p><strong>FPS</strong> 是每秒繪製的畫面數，愈高愈流暢。瀏覽器的繪圖次數與螢幕實際顯示的幀數可能有差異。</p>
+        <p><strong>P95</strong> 是第 95 百分位的畫面間隔。約 95% 的間隔不超過這個時間，數值愈低愈好。</p>
+        <p><strong>慢幀</strong> 指畫面間隔超過 25 毫秒的比例。A 版原本每幀約 33 毫秒，請以 B、C 兩版比較這項數據。</p>
+        <p><strong>啟動時間</strong> 包括引擎設定及所需模組的載入時間。首次載入 C 版時，網速會影響結果。</p>
+      </details>
+      <noscript>請啟用 JavaScript 後再測試。</noscript>
+    </section>
+  </main>
+</body>
+</html>
