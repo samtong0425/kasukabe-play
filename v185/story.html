@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-HK"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>春日部的午後 ｜ 七個故事 · V18.5</title>
+<meta name="theme-color" content="#1d3036"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,"><link rel="preload" as="image" href="places/gate.webp">
+<link rel="stylesheet" href="./story.css">
+</head><body>
+<main id="stage">
+<canvas id="game" width="1440" height="810" tabindex="0" aria-label="春日部的午後。推控制桿或點地面走動，點人物或物件互動。鍵盤方向鍵或 WASD 移動，空白鍵互動，Esc 暫停。"></canvas>
+<section id="top" hidden><button id="goal" aria-label="查看提示"><small></small><strong></strong><span></span><b aria-hidden="true">?</b></button><button id="skip" hidden>略過</button></section>
+<div id="sub" role="status" hidden></div>
+<nav id="nav" hidden><button id="outing" hidden>逛逛</button><button id="samples" hidden>片段</button><button id="soundbank" hidden>音效</button><button id="test" hidden>試聲</button><button id="sound" aria-label="切換聲音"></button><button id="pause" aria-label="暫停及選篇"></button></nav>
+<div id="controls" hidden><div id="pad" role="group" aria-label="控制桿"><i></i></div><button id="act">互動</button></div>
+<div id="boxpad" aria-label="滑箱操作" hidden></div>
+<div id="mobileStories" hidden></div>
+<div id="modal" hidden><section id="paper" role="dialog" aria-modal="true"></section></div>
+<span id="unsaved" hidden style="position:absolute;bottom:2%;left:40%;z-index:10;background:#ffe7ab;color:#612c21;padding:.3em;pointer-events:none">未能儲存進度</span>
+<div id="load">春日部的午後<small>正在準備故事…</small></div>
+</main><div id="rotate">橫向遊玩畫面較大</div>
+<script type="module" src="./story.js"></script></body></html>
