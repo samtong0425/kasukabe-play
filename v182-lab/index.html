@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123e35">
+  <link rel="icon" href="data:,">
+  <title>豆腐回家記 · V18.2 效能測試</title>
+  <script type="module" crossorigin src="./assets/index-BWVOk0xs.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-2mTon1x8.css">
+</head>
+<body>
+  <main>
+    <section id="viewer" aria-labelledby="title">
+      <header><span>春日部的午後</span><span>V18.2</span></header>
+      <h1 id="title">豆腐回家記 <span>效能測試</span></h1>
+      <div class="screen">
+        <div id="stage"><img src="./places/market.webp" alt="豆腐回程的菜檔街景" width="1440" height="810"></div>
+        <canvas id="basin" width="204" height="120" aria-hidden="true" hidden></canvas>
+      </div>
+      <div class="meta"><span>Canvas 2D · 目標 60 FPS</span><span>1440 × 810</span></div>
+    </section>
+    <section class="panel" aria-label="效能測試">
+      <div id="progress" hidden>
+        <div class="line"><h2 id="part">準備測試</h2><b id="counter"></b></div>
+        <progress id="meter" max="1" value="0" aria-label="測試進度"></progress>
+        <div class="line caption"><span id="phase"></span><time id="elapsed"></time></div>
+        <button id="hit" class="primary" hidden>點按轉向</button>
+        <p id="reminder"></p>
+        <button id="stop">停止測試</button>
+      </div>
+      <p id="status" role="status" hidden></p>
+      <div id="results" hidden>
+        <h2 id="reportTitle" tabindex="-1"></h2>
+        <p class="caption" id="outcome"></p>
+        <div id="summary"></div>
+        <details id="breakdown"><summary id="moreLabel">分場景結果</summary><div id="scenes"></div></details>
+        <div class="actions">
+          <button id="copy" class="primary">複製結果</button>
+          <button id="save">下載 JSON</button>
+        </div>
+        <p id="feedback" role="status" hidden></p>
+        <textarea id="manual" aria-label="長按複製結果" rows="5" readonly hidden></textarea>
+      </div>
+      <div id="setup">
+        <label for="test">測試項目
+          <select id="test">
+            <option value="quick">快速比較</option>
+            <option value="long">10 分鐘持續測試</option>
+            <option value="touch">觸控反應</option>
+          </select>
+        </label>
+        <label for="variant" id="choose" hidden>測試版本
+          <select id="variant">
+            <option value="mixed">B1、B2、B3 輪流</option>
+            <option value="B1">只測 B1</option>
+            <option value="B2">只測 B2</option>
+            <option value="B3">只測 B3</option>
+          </select>
+        </label>
+        <p id="hint">三個版本在菜檔和跑步隊各測三次，共 18 次。請保持此頁開啟。</p>
+        <button id="start" class="primary"><span id="startText">開始測試</span><small id="duration">約 80 秒</small></button>
+        <p class="note">測試期間不播放聲音，結果只留在本機。</p>
+        <div id="versions">
+          <div><b>B1</b><span>V18.1 B 版，作為比較基準</span></div>
+          <div><b>B2</b><span>調整畫面更新時間，減少重繪</span></div>
+          <div><b>B3</b><span>在 B2 加入有容量上限的配角動畫快取</span></div>
+        </div>
+        <details id="info">
+          <summary>如何評估結果？</summary>
+          <p><strong>FPS ≥ 58</strong>　每秒繪製的畫面數。螢幕實際顯示的幀數可能有差異。</p>
+          <p><strong>P95 ≤ 20 毫秒</strong>　約 95% 的畫面間隔都在 20 毫秒內。</p>
+          <p><strong>慢幀 &lt; 3%</strong>　畫面間隔超過 25 毫秒的比例。三項均符合才算達標。</p>
+          <p><strong>持續測試</strong>　比較前後兩段 FPS，觀察流暢度有否下降。測試不會量度手機溫度。</p>
+          <p><strong>觸控反應</strong>　由程式接收觸控事件至提交下一幅相應畫面的時間。數值愈低愈好，未計入螢幕顯示延遲。</p>
+        </details>
+      </div>
+      <noscript>請啟用 JavaScript 後再測試。</noscript>
+    </section>
+  </main>
+</body>
+</html>
