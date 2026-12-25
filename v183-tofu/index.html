@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#19483f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,">
+<link rel="preload" href="./places/market.webp" as="image">
+<title>豆腐回家記 ｜ 春日部的午後 · V18.3</title>
+  <script type="module" crossorigin src="./assets/index-CQmhUxo_.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DSbiE5br.css">
+</head>
+<body>
+<svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM16.5 8Q20 12 16.5 16M19.5 5Q26 12 19.5 19"/></symbol>
+<symbol id="quiet" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM17 9l5 6m0-6-5 6"/></symbol>
+<symbol id="playtri" viewBox="0 0 24 24"><path d="M6 4L20 12 6 20Z" fill="currentColor"/></symbol>
+<symbol id="pauses" viewBox="0 0 24 24"><path stroke-width="5" d="M8 5v14M16 5v14"/></symbol>
+<symbol id="again" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v7h7"/></symbol>
+<symbol id="ear" viewBox="0 0 24 24"><path d="M3 17v-5a9 9 0 1 1 18 0v5M3 14q0-2 3-2h1v8H6q-3 0-3-2ZM21 14q0-2-3-2h-1v8h1q3 0 3-2Z"/></symbol>
+</defs></svg>
+<div id="shell" data-view="home">
+ <div id="unit">
+ <div id="stage">
+  <canvas id="game" width="1440" height="810" aria-label="豆腐回家記，點地移動或點人物互動"></canvas>
+  <div id="loading">正準備街景…</div>
+ </div>
+ <header id="brand"><div id="kicker"><span>春日部的午後</span><small>第 246 回・C</small></div>
+ <h1><em>豆</em><em>腐</em><b>回</b><b>家</b><b>記</b></h1></header>
+ <section id="launch">
+  <p id="pitch">把豆腐送回家，別讓它游出水盆！</p>
+  <button id="play" class="gold" disabled><svg><use href="#playtri"/></svg><span>出發</span></button>
+  <div class="minirow" id="startLinks"><button id="more">玩法</button><button id="mode" aria-label="選擇遊戲更新率">G1 · 60 FPS</button><button id="test"><svg><use href="#ear"/></svg>試聲</button></div>
+  <div id="edition">約 90 秒　　 ·　　 V18.3 回程測試</div>
+ </section>
+ <div id="hud" hidden><div id="route"><strong id="scene"></strong><div id="dots" aria-hidden="true"></div></div>
+  <button id="pause" class="circle" aria-label="暫停"><svg><use href="#pauses"/></svg></button>
+ </div>
+ <button id="sound" class="circle" aria-label="靜音"><svg><use href="#volume"/></svg></button>
+ <section id="caption" hidden><span id="captionText"></span></section>
+ <div id="controls" hidden>
+  <div id="pad" aria-label="四向控制桿"><svg viewBox="0 0 100 100"><path d="M43 16 50 8 57 16ZM43 84 50 92 57 84ZM16 43 8 50 16 57ZM84 43 92 50 84 57Z"/></svg><i></i></div>
+  <div id="balance"><canvas width="204" height="120" id="bowl"></canvas><span id="steady"></span></div>
+  <button id="act" class="gold">問路</button>
+  <button id="shortcut" hidden>走小巷</button>
+ </div>
+ <div id="director" hidden><button id="hug" class="gold">先抱小葵</button><button id="splash">搶回藍盆</button><button id="skip">略過</button></div>
+ <div id="cover" hidden><div id="card" role="dialog" aria-modal="true" aria-labelledby="heading"><small id="eyebrow"></small><h2 id="heading"></h2><p id="copy"></p><div id="actions"></div></div></div>
+ <div id="toast" role="status" hidden></div>
+ </div>
+</div>
+</body></html>

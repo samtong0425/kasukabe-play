@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f3e8">
+<meta name="description" content="豆腐回家記 V18.3，在 iPhone Safari 比較菜檔及跑步隊的畫面流暢度與觸控反應。">
+<link rel="icon" href="data:,">
+<link rel="preload" as="image" href="./places/market.webp">
+<title>豆腐回家記 ｜ V18.3 效能測試</title>
+  <script type="module" crossorigin src="./assets/index-lQnhXK9g.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BxcvDY1c.css">
+</head>
+<body>
+<div class="page">
+<nav><div class="brand"><span class="seal">豆</span>豆腐回家記 <small>V18.3</small></div>
+<a class="play" href="../v183-tofu/">試玩回程 <span>↗</span></a></nav>
+<main>
+<div class="viewer">
+<div class="frame">
+<div id="stage" aria-label="菜檔與跑步隊測試畫面"><img src="./places/market.webp" width="1440" height="810" alt="豆腐回程的菜檔"></div>
+<div id="noScene" hidden><b id="emptyTitle">量度瀏覽器回呼</b><span>此段刻意不繪圖</span></div>
+</div>
+<div class="rail"><span id="sceneName">第 246 回・C　菜檔與跑步隊</span><span id="resolution">1440 × 810</span></div>
+</div>
+<section class="desk">
+<div id="progress" hidden>
+<div class="eyebrow" id="phase"></div>
+<h2 id="part"></h2>
+<progress id="meter" value="0" max="1"></progress>
+<div class="between"><span id="counter"></span><span id="elapsed"></span></div>
+<button id="hit" hidden>準備</button>
+<p id="runningHint">保持此頁開啟，測試會自動完成。</p>
+<button id="resume" class="primary" hidden>重測中斷的組別</button>
+<button id="stop" class="minor">停止測試</button>
+</div>
+<div id="message" role="status" hidden></div>
+<div id="results" hidden>
+<div class="eyebrow" id="finishLabel"></div>
+<h2 tabindex="-1" id="reportTitle"></h2>
+<p id="outcome"></p>
+<div id="summary"></div>
+<div class="buttons"><button id="copy" class="primary">複製結果</button><button id="save" class="minor">匯出 JSON</button></div>
+<div id="feedback" role="status"></div><textarea id="manual" rows="6" aria-label="測試摘要" readonly hidden></textarea>
+<details id="more"><summary>分場景及長幀紀錄</summary><div id="breakdown"></div></details>
+<button class="minor" id="again">再測一次</button>
+<button class="minor" id="next"></button>
+</div>
+<div id="setup">
+<div class="eyebrow">iPhone Safari　／　Canvas 2D</div>
+<h1>效能測試</h1>
+<p id="hint">比較菜檔和跑步隊的流暢度，檢查新排程有沒有減少慢幀。</p>
+<form id="options">
+<label class="field">測試項目<select id="test">
+<option value="quick">快速篩查</option><option value="layers">繪圖診斷</option><option value="pair">配對確認</option><option value="touch">觸控反應</option><option value="long">10 分鐘持續測試</option>
+</select></label>
+<label class="field" id="versionField" hidden>測試版本<select id="variant"></select></label>
+<label id="revField" hidden><input type="checkbox" id="reverse">交換次序，先測候選版本</label>
+<button id="start" class="primary" type="submit"><span id="startText">開始測試</span><span id="duration">約 101 秒</span></button>
+</form>
+<p class="tip">建議橫向使用，保持亮度和充電狀態不變。</p>
+</div>
+</section>
+</main>
+<div id="notes">
+<details id="instructions"><summary>怎樣看測試結果</summary>
+<p>先跑快速篩查。兩場各測兩輪，每段預熱 0.61 秒，再量度 3.6 秒。測試只在這部裝置運行，沒有自動上傳、音效或遊戲存檔。</p>
+<dl>
+<dt>D0</dt><dd>只記瀏覽器回呼，空白畫面屬正常。</dd>
+<dt>R</dt><dd>V18.2 的 B1 畫面及水盆，按新方法計時。</dd>
+<dt>D3</dt><dd>場景與人物，不加獨立水盆及操作介面。</dd>
+<dt>D6</dt><dd>基準。完整場景、字幕、操作介面及水盆。</dd>
+<dt>D7</dt><dd>取消限幀，觀察有沒有重畫同一步驟。</dd>
+<dt>P</dt><dd>保留 D6 繪圖，改用 B2 的排程。</dd>
+<dt>S、D1、D2</dt><dd>分別測試路線運算、背景與主角。</dd>
+<dt>D4、D5</dt><dd>只改主畫布至 540p、720p，原圖不變。</dd>
+</dl>
+<p>兩場的繪圖及不同步驟均以每秒至少 58 次為目標。P95 間隔不高於 20 毫秒，超過 25 毫秒的間隔少於 3%。計算只涵蓋程式繪圖，實際屏幕顯示可能有差異。</p>
+<p>配對確認共六對。候選的慢幀比例須下降至少 1.5 個百分點（配對差中位數），每場至少兩對改善，並核對 P95 和不同步驟的更新率。</p>
+</details>
+<details id="device"><summary>裝置與電量設定（選填）</summary>
+<label class="field">手機型號<input id="model" maxlength="32" placeholder="iPhone"></label>
+<label class="field">iOS 版本<input id="ios" maxlength="20" placeholder="系統版本"></label>
+<label class="field">電量模式<select id="power"><option value="">未記錄</option><option>一般電量</option><option>低電量模式</option></select></label>
+<label class="field">充電狀態<select id="charging"><option value="">未記錄</option><option>充電中</option><option>未充電</option></select></label>
+<p>只會加入本次結果，不會另行儲存。</p>
+</details>
+<footer><a href="../v182-lab/">V18.2 測試</a><a href="../v18-tofu/">舊版回程</a><span>春日部的午後</span></footer>
+</div>
+</div>
+</body></html>
