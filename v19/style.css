@@ -1,0 +1,61 @@
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+:root{--side:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));--foot:max(14px,env(safe-area-inset-bottom));--top:max(10px,env(safe-area-inset-top));--size:clamp(50px,15vmin,83px);--ink:#533831;--paper:#fff6dd;font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","Noto Sans TC",sans-serif;color:var(--ink);background:#203733}
+html,body,#play,#break{position:fixed;inset:0;overflow:hidden;margin:0;overscroll-behavior:none}
+#play{width:min(100%,212vh);margin:auto;height:min(100%,63vw);isolation:isolate}
+#game{display:block;width:min(100vw,177.77777778vh);height:auto;max-height:100%;aspect-ratio:16/9;position:absolute;inset:0;margin:auto}
+@supports(height:100dvh){#game{width:min(100vw,177.777778dvh)}#play{width:min(100%,212dvh)}}
+button,a{font:inherit;cursor:pointer;padding:0;color:inherit;text-decoration:none;font-weight:750;text-align:center}
+button,#bar{display:flex;align-items:center;justify-content:center}
+button{outline-offset:2px;background:var(--plate,var(--paper));box-shadow:inset 0 -4px 0 #69361126,0 2px 0 #4e332acd,0 4px 8px #47240e24;border:2.2px solid var(--ink);border-radius:50%;transform-origin:50% 75%}
+button:active,button.down{transform:translateY(2px) scale(.94);box-shadow:inset 0 4px 3px #59291125}
+svg{pointer-events:none;width:53%;fill:none;stroke:currentColor;stroke-width:2.55;stroke-linecap:round;stroke-linejoin:round}
+#bar{position:absolute;top:var(--top);right:var(--side);gap:9px}
+#bar button{width:clamp(44px,10vmin,55px);aspect-ratio:1;box-shadow:0 2px 0 #4e332ac9;background:#fff9e5ed}
+.quiet,#sound[aria-pressed=true] .loud{display:none}
+#sound[aria-pressed=true] .quiet{display:inline;stroke:#df512c}
+#base,#stick,#stick i{position:absolute;border-radius:50%;pointer-events:none}
+#base{width:calc(1.82 * var(--size));height:calc(1.82 * var(--size));bottom:calc(var(--foot) + 4px);left:var(--side)}
+#stick{inset:0;display:grid;place-items:center;border:2px solid #fff9e1c2;box-shadow:0 0 0 1.5px #54372660,inset 0 0 0 2px #55362327;background:#58432c2b}
+#stick i{display:block;width:53%;height:53%;background:#fff9e2cb;border:2px solid #573623bd;box-shadow:0 2px 0 #47312687,inset 0 -4px 0 #77482133}
+#stick.active{background:#593b3738}
+#stick.active i{background:#fff9ec}
+#actions{position:absolute;bottom:var(--foot);right:var(--side);height:calc(2.31 * var(--size));width:calc(2.47 * var(--size));pointer-events:none}
+#actions button{pointer-events:auto;position:absolute;width:var(--size);height:var(--size);flex-direction:column;gap:0;font-size:clamp(12px,3.2vmin,17px);line-height:1.1}
+#actions svg{stroke-width:2.2;width:50%;display:block}
+#actions span{pointer-events:none;padding-bottom:2px}
+#bark{--plate:#ffd65d;right:0;bottom:1%;scale:1.12;transform-origin:right bottom}
+#dash{--plate:#93e0c2;left:0;bottom:14%}
+#dash.cool{filter:saturate(.35)}
+#fetch{--plate:#ff976c;right:9%;top:0}
+#fetch.held{--plate:#fff0a1}
+#break{display:grid;background:#17272988;place-items:center}
+#break[hidden]{display:none}
+article{text-align:center;width:min(370px,94vw);padding:clamp(12px,4vh,27px) 22px 5px;border:3px solid;border-radius:26px;box-shadow:0 6px var(--ink);background:var(--paper)}
+small{font-weight:800;letter-spacing:1.8px;color:#9f4d32}
+h1{font-size:clamp(22px,7.4vh,32px);letter-spacing:2px;margin:5px 0}
+p{line-height:1.65;font-size:14px;margin:9px auto 16px}
+#resume{border-radius:20px;background:#ffd55b;width:100%;height:49px;font-size:19px;letter-spacing:2px}
+article div{display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+article div button,article a{background:none;box-shadow:none;border:none;border-radius:10px;padding:13px 7px;min-height:44px;font-size:14px}
+@media(max-aspect-ratio:1/1){
+ #play{height:min(100%,calc(56.25vw + 300px));width:100%}
+ #game{margin-top:71px}
+ #base,#actions{bottom:calc(var(--foot) + 6px)}
+ #bar{top:10px}
+}
+@media (max-height:299px){article p{display:none}}
+@media (max-aspect-ratio:1/1) and (max-height:480px){#game{margin-top:48px}#bar{top:4px}}
+@media(min-aspect-ratio:1/1){#base,#actions{transition:opacity .15s}#base.faint{opacity:.36}#actions.faint{opacity:.57}}
+/* Keep the action buttons at the edge, clear of the walking plane. */
+@media(min-aspect-ratio:17/10) and (min-height:300px){
+ #actions{width:calc(1.15 * var(--size));height:calc(3.57 * var(--size))}
+ #fetch{right:8%;top:0}
+ #dash{left:auto;right:8%;bottom:39%}
+ #bark{right:1%;bottom:0}
+ #actions.faint{opacity:.78}
+}
+@supports(height:100dvh){
+ @media(min-aspect-ratio:2/1){
+  :root{--side:max(11px,calc(max(env(safe-area-inset-left),env(safe-area-inset-right)) - max(0px,50vw - 106dvh)))}
+ }
+}
