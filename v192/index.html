@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#fff1ce">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>春日部的午後 ｜ V19.2</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./main.js"></script>
+</head>
+<body>
+<section id="home" aria-label="選擇篇章">
+ <div class="shelf">
+  <header>
+   <h1><i aria-hidden="true"></i>春日部的<span>午後</span></h1>
+   <div id="tools">
+    <button id="year" aria-label="1997 全年篇目"><svg viewBox="0 0 24 24"><path d="M2 5Q7 3 12 6Q17 3 22 5V20Q17 18 12 21Q7 18 2 20Z M12 6V21"/></svg>全年篇目</button>
+    <button id="saves" aria-label="存檔及舊版"><svg viewBox="0 0 24 24"><path d="M4 3H16L21 8V21H3V3Z M7 3V9H16V3 M7 21V14H17V21"/></svg></button>
+   </div>
+  </header>
+  <nav id="stories" aria-label="七篇故事及番外"></nav>
+  <footer><span>1997</span><i></i><span>藏寶圖新篇</span><i></i><span>V19.2</span></footer>
+ </div>
+</section>
+<dialog id="drawer">
+ <header><h2 id="heading"></h2><button id="close" aria-label="關閉">×</button></header>
+ <input id="find" type="search" placeholder="搜尋篇名或集數" aria-label="搜尋篇名或集數">
+ <div id="list"></div>
+</dialog>
+<main id="play" hidden>
+ <canvas id="game" width="1440" height="810" aria-label="小白保護小葵"></canvas>
+ <div id="bar">
+  <button id="sound" aria-label="靜音" aria-pressed="false"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M5 11 L11 11 18 5 18 27 11 21 5 21 Z"/><path class="loud" d="M22 11Q26 16 22 21 M25 7Q33 16 25 25"/><path class="quiet" d="M22 12L29 20 M22 20L29 12"/></svg></button>
+  <button id="pause" aria-label="暫停"><svg viewBox="0 0 32 32"><path stroke-width="6.5" d="M10 7V25M22 7V25"/></svg></button>
+ </div>
+ <div id="base"><div id="stick"><i></i></div></div>
+ <div id="actions">
+  <button id="fetch" aria-label="叼起"><svg viewBox="0 0 40 36"><path d="M8 20Q0 15 3 10Q6 6 11 9Q10 1 16 2Q23 2 20 10L30 18Q35 15 38 20Q41 27 34 27Q36 33 30 34Q24 34 24 28L13 18Q11 21 8 20Z" fill="#fffbe4" transform="translate(40 0) scale(-1 1)"/></svg><span>叼</span></button>
+  <button id="dash" aria-label="衝刺"><svg viewBox="0 0 40 36"><path d="M14 21Q19 13 24 18Q27 21 31 24C39 36 26 34 21 32C9 35 1 30 14 21Z" fill="#fff9dc"/><g fill="#fff9dc"><ellipse cx="6" cy="16" rx="4" ry="5" transform="rotate(-21 6 16)"/><ellipse cx="15" cy="8" rx="4" ry="5.5"/><ellipse cx="26" cy="8" rx="4" ry="5.5"/><ellipse cx="35" cy="16" rx="3.9" ry="5" transform="rotate(21 35 16)"/></g></svg><span>衝</span></button>
+  <button id="bark" aria-label="吠叫"><svg viewBox="0 0 40 36"><path d="M10 24Q-4 16 6 7Q13 0 26 4Q39 6 37 18Q35 30 17 27L7 33Z" fill="#fff9dc"/><path d="M13 13L14 17M20 10V16M27 12L26 17" stroke-width="3.2"/></svg><span>吠</span></button>
+ </div>
+</main>
+<section id="break" hidden>
+ <article>
+  <small id="code"></small>
+  <h1 id="title"></h1>
+  <p id="hint"></p>
+  <p id="storage" hidden>暫時只在這次遊玩保留進度</p>
+  <button id="resume">繼續玩</button>
+  <div><button id="back">選篇</button><button id="cut" aria-pressed="true">特寫開</button><button id="fresh">重新開始</button></div>
+ </article>
+</section>
+</body>
+</html>
