@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-HK"><head><meta charset="utf-8"><title>春日部的午後 · 第一季　夏日相簿 V22.1</title>
+<meta name="viewport" content="width=device-width,height=device-height,viewport-fit=cover,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="icon" href="data:,"><meta name="theme-color" content="#193c3a"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;display:grid;place-items:center;background:#163532;color:#fff4d3;font:600 16px/1.55 "PingFang HK",sans-serif;background-image:radial-gradient(ellipse at 45% 66%,#365845 3%,#092c2a)}
+main{width:100%;height:100%;display:grid;place-items:center;position:absolute;padding:env(safe-area-inset-top) max(env(safe-area-inset-right),env(safe-area-inset-left)) env(safe-area-inset-bottom)}
+canvas{position:relative;display:block;width:100%;max-width:100%;box-shadow:0 0 80px #11211f7a;object-fit:contain;outline:none;cursor:pointer}
+#rot,#loading,#memory{position:absolute;left:0;right:0;top:72%;text-align:center;pointer-events:none}
+#rot{display:none;color:#ffd68c;font-size:14px;top:calc(50% + 31vw)}
+#loading{top:43%;font-size:20px}#memory{background:#57250a;top:0;bottom:auto;font-size:14px}
+@media(orientation:portrait){#rot{display:block}}
+#book{width:min(660px,95vw);max-height:91dvh;border:2px solid #674032;border-radius:18px;background:#fff7e1;color:#352f29;box-shadow:0 12px 60px #18211f88;padding:0 18px 22px;overflow:auto;overscroll-behavior:contain;font-size:16px}
+#book,#book *{touch-action:pan-y}
+#book::backdrop{background:#122e2cd9}
+#book .r,#book label{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:9px 0}
+#book .bookhead{position:sticky;top:0;background:#fff7e1;padding:8px 0;border-bottom:1px solid #c4b690;margin:0 0 15px;z-index:2}
+#book h3{margin:15px 0 6px;font-size:18px}
+#book strong{font-size:18px;line-height:1.25}
+#book .clock{font-size:23px;color:#a23927}
+#book .quiet,#book small{color:#565548;font-size:14px}
+#book .summary{margin:7px 0;font-size:15px}
+#book button,#book input,#book textarea,#book summary{border:1px solid #d2bd8c;font:inherit;font-weight:650;color:#143e37;background:#fffcf2;border-radius:10px;padding:7px 10px;min-height:44px;cursor:pointer;margin:3px 0}
+#book button{min-width:42px}
+#book button.wide{display:block;width:100%;text-align:left;margin-top:8px}
+#book .accent{background:#17524a;color:#fffce6;border-color:#17524a}
+#book input,#book textarea{user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;width:52%}
+#book textarea{width:100%}
+#book input[type=number]{width:82px}
+#book .warn{color:#923726;margin:6px 0}
+#book .r button{flex:1}
+#book .bookhead button{flex:none}
+#book>button,#book>div:last-child button{width:100%}
+@media(max-width:449px){#book{padding-inline:12px}#book button{font-size:14px;padding:6px;min-width:36px}#book .r{gap:4px}#book .r span{font-size:14px}}
+</style></head>
+<body><main><canvas id="game" width="1440" height="810" tabindex="0" aria-label="第一季　夏日相簿選集後輕觸開始，點按人物和物件，問號可看提示，暫停可儲存。"></canvas></main><div id="rot">將電話橫放，畫面會更清楚</div><div id="loading">春日部的午後<br>正在準備街景…</div><div hidden id="memory">此瀏覽器未能儲存進度</div>
+<script src="episode.js"></script></body></html>
